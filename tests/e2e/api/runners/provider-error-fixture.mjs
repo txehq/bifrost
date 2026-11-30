@@ -3206,7 +3206,10 @@ const handleRequest = (req, res) => {
 		if (id === "cgt-volc-empty-object") return send(200, {}, "{}");
 		return send(200, {}, "");
 	}
-	if (req.method === "POST" && (path.startsWith("/pp/") || path === "/v1/embeddings" || path === "/anthropic/v1/messages" || isOpenAIImagePath(path) || isBedrockConversePath(path) || isBedrockConverseStreamPath(path))) {
+	// Kling's legacy image create shares OpenAI's path, /v1/images/generations (TXE-9122): a request with a
+	// kling key goes on to the Kling routes below.
+	const klingImageRequest = bearerOf(req).startsWith("kling-secret-");
+	if (req.method === "POST" && (path.startsWith("/pp/") || path === "/v1/embeddings" || path === "/anthropic/v1/messages" || (isOpenAIImagePath(path) && !klingImageRequest) || isBedrockConversePath(path) || isBedrockConverseStreamPath(path))) {
 		const body = [];
 		req.on("data", (c) => body.push(c));
 		req.on("end", () => {
