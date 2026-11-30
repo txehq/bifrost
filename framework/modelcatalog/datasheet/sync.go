@@ -59,21 +59,15 @@ func (s *Store) SyncFromURL(ctx context.Context) error {
 		return fmt.Errorf("failed to load pricing data from URL and no existing data available: %w", err)
 	}
 
+	// One row per (model, provider, mode): the batched upsert below issues multi-row ON CONFLICT
+	// statements, and PostgreSQL rejects a statement whose VALUES list hits the same conflict
+	// target twice. The fork's rows join where upstream has none (forkRows).
+	records, added := datasheetRows(pricingData)
+	if len(added) > 0 && s.logger != nil {
+		s.logger.Debug("added %d fork pricing rows the upstream datasheet has no row for: %v", len(added), added)
+	}
+
 	if s.configStore != nil {
-		// Dedup by (model, provider, mode) before the write: the batched upsert
-		// below issues multi-row ON CONFLICT statements, and PostgreSQL rejects a
-		// statement whose VALUES list hits the same conflict target twice.
-		records := make([]configstoreTables.TableModelPricing, 0, len(pricingData))
-		seen := make(map[string]struct{}, len(pricingData))
-		for modelKey, entry := range pricingData {
-			pricing := convertEntryToTablePricing(modelKey, entry)
-			key := makeKey(pricing.Model, pricing.Provider, pricing.Mode)
-			if _, ok := seen[key]; ok {
-				continue
-			}
-			seen[key] = struct{}{}
-			records = append(records, pricing)
-		}
 		if err := s.configStore.UpsertModelPricesBatch(ctx, records); err != nil {
 			return fmt.Errorf("failed to sync pricing data to database: %w", err)
 		}
@@ -82,12 +76,12 @@ func (s *Store) SyncFromURL(ctx context.Context) error {
 			return fmt.Errorf("failed to reload pricing cache: %w", err)
 		}
 	} else {
-		// No config store — apply the parsed data directly to in-memory state.
-		s.applyPricingData(pricingData)
+		// No config store — apply the rows directly to in-memory state.
+		s.applyPricingRows(records)
 	}
 
 	if s.logger != nil {
-		s.logger.Debug("successfully synced %d pricing records", len(pricingData))
+		s.logger.Debug("successfully synced %d pricing records", len(records))
 	}
 	return nil
 }
@@ -128,20 +122,19 @@ func (s *Store) LoadFromURLIntoMemory(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("failed to load pricing data from URL: %w", err)
 	}
-	s.applyPricingData(pricingData)
+	records, _ := datasheetRows(pricingData)
+	s.applyPricingRows(records)
 	return nil
 }
 
-// applyPricingData replaces the in-memory pricing cache + datasheet view
-// from a freshly-parsed URL payload. Used by the LoadFromURLIntoMemory
-// path and the no-configstore SyncFromURL fallback.
-func (s *Store) applyPricingData(pricingData map[string]Entry) {
+// applyPricingRows replaces the in-memory pricing cache + datasheet view
+// with the rows of a freshly-parsed URL payload (datasheetRows). Used by the
+// LoadFromURLIntoMemory path and the no-configstore SyncFromURL fallback.
+func (s *Store) applyPricingRows(records []configstoreTables.TableModelPricing) {
 	s.mu.Lock()
-	s.pricingData = make(map[string]configstoreTables.TableModelPricing, len(pricingData))
-	for modelKey, entry := range pricingData {
-		pricing := convertEntryToTablePricing(modelKey, entry)
-		key := makeKey(pricing.Model, pricing.Provider, pricing.Mode)
-		s.pricingData[key] = pricing
+	s.pricingData = make(map[string]configstoreTables.TableModelPricing, len(records))
+	for _, pricing := range records {
+		s.pricingData[makeKey(pricing.Model, pricing.Provider, pricing.Mode)] = pricing
 	}
 	s.rebuildDatasheetViewUnsafe()
 	s.mu.Unlock()

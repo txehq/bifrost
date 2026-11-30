@@ -911,13 +911,14 @@ func TestVideoReprice_KeepsTheSettlementsAudioFlag(t *testing.T) {
 // TestVideoReprice_KeepsTheSettlementsModeVideoInputAndTokens (TXE-7357): a reprice prices a
 // settled video with the mode, the video input and the output video tokens it settled at, read
 // back from the stored video_debug. Without them a Kling pro job would reprice at the default
-// mode, a Seedance job with a video input at the cheaper rate, and a BytePlus job at $0.
+// mode, a Seedance job with a video input at the cheaper rate, and a BytePlus job at $0. The
+// input tokens are read back too (TXE-9111), or a Gemini Omni job would reprice without its input.
 func TestVideoReprice_KeepsTheSettlementsModeVideoInputAndTokens(t *testing.T) {
-	seconds, tokens, on := 5, 108900, true
+	seconds, tokens, inputTokens, on := 5, 108900, 1210, true
 	settled := &logstore.Log{ID: "log-1", Provider: string(schemas.Replicate), Model: "kwaivgi/kling-v3-video"}
 	videoDebugFor("rep-1", schemas.VideoStatusCompleted, modelcatalog.VideoPricingDimensions{
 		RequestType: schemas.VideoGenerationRequest, Seconds: &seconds, OutputCount: 1,
-		Extra: map[string]any{"mode": "pro"}, VideoInput: &on, OutputTokens: &tokens,
+		Extra: map[string]any{"mode": "pro"}, VideoInput: &on, OutputTokens: &tokens, InputTokens: &inputTokens,
 	}, schemas.Replicate, "", false)(settled)
 	stored, err := json.Marshal(settled.VideoDebugParsed)
 	require.NoError(t, err)
@@ -931,6 +932,7 @@ func TestVideoReprice_KeepsTheSettlementsModeVideoInputAndTokens(t *testing.T) {
 	assert.Equal(t, "pro", pricing.dims[0].PricedMode(), "the mode the create carried in extra params is recorded and read back")
 	assert.Equal(t, &on, pricing.dims[0].VideoInput)
 	assert.Equal(t, &tokens, pricing.dims[0].OutputTokens)
+	assert.Equal(t, &inputTokens, pricing.dims[0].InputTokens)
 }
 
 // TestEveryVideoProviderHasAnAudioDefault (TXE-7306) fails when a provider in videoProviders has

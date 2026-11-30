@@ -425,7 +425,8 @@ func TestEveryUpstreamPriceSignatureIsGatedOrPricesAnAnswer(t *testing.T) {
 		entries[key] = entry
 	}
 	s := testStoreWithPricing(nil)
-	s.applyPricingData(entries)
+	rows, _ := datasheetRows(entries)
+	s.applyPricingRows(rows)
 
 	flagged := map[string]bool{}
 	for _, key := range sortedKeys(entries) {

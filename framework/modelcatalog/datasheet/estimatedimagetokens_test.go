@@ -167,7 +167,8 @@ func TestEveryTokenPricedImageRowHasAnEstimate(t *testing.T) {
 		entries[key] = entry
 	}
 	s := testStoreWithPricing(nil)
-	s.applyPricingData(entries)
+	rows, _ := datasheetRows(entries)
+	s.applyPricingRows(rows)
 
 	for _, key := range sortedKeys(entries) {
 		row := convertEntryToTablePricing(key, entries[key])
@@ -234,7 +235,8 @@ func TestMAIImagePricedModelsMatchTheDatasheet(t *testing.T) {
 		entries[key] = entry
 	}
 	s := testStoreWithPricing(nil)
-	s.applyPricingData(entries)
+	rows, _ := datasheetRows(entries)
+	s.applyPricingRows(rows)
 
 	var priced []string
 	maiRows := 0

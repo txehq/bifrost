@@ -4900,6 +4900,34 @@ func TestCalculateCost_ImageGeneration_WithInputImages(t *testing.T) {
 	assert.InDelta(t, 0.06, cost, 1e-12)
 }
 
+// TestCalculateCost_ImageGeneration_FreeInputImages (TXE-9111): an image row's free_input_images
+// are not charged, as on a video row. Seedream 5.0 Pro's first reference image is free and each
+// further one $0.003.
+func TestCalculateCost_ImageGeneration_FreeInputImages(t *testing.T) {
+	pricing := configstoreTables.TableModelPricing{
+		Model:              "jimeng-image-5.0-pro",
+		Provider:           "jimeng",
+		Mode:               "image_generation",
+		InputCostPerImage:  bifrost.Ptr(0.003),
+		FreeInputImages:    bifrost.Ptr(1.0),
+		OutputCostPerImage: bifrost.Ptr(0.09),
+	}
+	s := testStoreWithPricing(map[string]configstoreTables.TableModelPricing{
+		makeKey("jimeng-image-5.0-pro", "jimeng", "image_generation"): pricing,
+	})
+	for _, tc := range []struct {
+		inputs   int
+		expected float64
+	}{
+		{0, 0.09},
+		{1, 0.09},
+		{3, 2*0.003 + 0.09},
+	} {
+		resp := makeImageResponse("jimeng", "jimeng-image-5.0-pro", &schemas.ImageUsage{NumInputImages: tc.inputs})
+		assert.InDelta(t, tc.expected, s.CalculateCost(resp, nil), 1e-12, "%d input images", tc.inputs)
+	}
+}
+
 func TestCalculateCost_ImageGeneration_OutputCountFromData(t *testing.T) {
 	// Output image count derived from len(Data) via populateOutputImageCount
 	pricing := configstoreTables.TableModelPricing{
@@ -9128,6 +9156,8 @@ func BenchmarkCalculateVideoCostDetailsTXE7357(b *testing.B) {
 		"clip":         {schemas.MiniMax, VideoPricingDimensions{Model: "MiniMax-Hailuo-2.3", Seconds: bifrost.Ptr(6), Size: "1366x768"}},
 		"mode":         {schemas.Replicate, VideoPricingDimensions{Model: "kwaivgi/kling-v3-video", Seconds: bifrost.Ptr(5), Audio: &off, Extra: map[string]any{"mode": "pro"}}},
 		"video_tokens": {schemas.BytePlus, VideoPricingDimensions{Model: "dreamina-seedance-2-0-260128", OutputTokens: bifrost.Ptr(108900)}},
+		// TXE-9111: Gemini Omni's input tokens, priced at the input token rate.
+		"input_tokens": {schemas.Gemini, VideoPricingDimensions{Model: "gemini-omni-flash-preview", OutputTokens: bifrost.Ptr(57920), InputTokens: bifrost.Ptr(1210)}},
 	}
 	for name, tc := range cases {
 		tc.dims.RequestType = schemas.VideoGenerationRequest
@@ -10230,6 +10260,50 @@ func TestCalculateCost_VideoResponse_TXE7357(t *testing.T) {
 	assert.InDelta(t, 0.28, s.CalculateCost(video(schemas.MiniMax, "MiniMax-Hailuo-2.3", "6", "1366x768", nil), nil), 1e-9)
 	assert.InDelta(t, 108900*0.000007, s.CalculateCost(video(schemas.BytePlus, "dreamina-seedance-2-0-260128", "", "", &schemas.VideoUsage{OutputTokens: bifrost.Ptr(108900)}), nil), 1e-9)
 	assert.InDelta(t, 0.28, s.CalculateCost(video(schemas.Replicate, "minimax/hailuo-2.3", "", "", nil), nil), 1e-9)
+}
+
+// TestVideoInputTokensArePricedAtTheInputTokenRate (TXE-9111): Gemini Omni reports its input
+// tokens over every modality, and its row prices them at input_cost_per_token. The answer and
+// the settlement both charge them; a row with no input token rate (BytePlus Seedance) charges
+// the output alone, as before.
+func TestVideoInputTokensArePricedAtTheInputTokenRate(t *testing.T) {
+	s := txe7357Store(t)
+	output, input := 57920, 1210 // a 10 s 720p Omni video, and a prompt with one reference image
+	omni := 57920*0.0000175 + 1210*0.0000015
+	seedance := 108900 * 0.000007
+
+	settlement := []struct {
+		name     string
+		provider schemas.ModelProvider
+		dims     VideoPricingDimensions
+		expected float64
+	}{
+		{"omni output and input tokens", schemas.Gemini, VideoPricingDimensions{Model: "gemini-omni-flash-preview", OutputTokens: &output, InputTokens: &input, Seconds: bifrost.Ptr(10)}, omni},
+		{"omni input tokens and no output tokens", schemas.Gemini, VideoPricingDimensions{Model: "gemini-omni-flash-preview", InputTokens: &input, Seconds: bifrost.Ptr(10)}, 10*0.10136 + 1210*0.0000015},
+		{"seedance has no input token rate", schemas.BytePlus, VideoPricingDimensions{Model: "dreamina-seedance-2-0-260128", OutputTokens: bifrost.Ptr(108900), InputTokens: &input, Seconds: bifrost.Ptr(5)}, seedance},
+	}
+	for _, tc := range settlement {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.dims.RequestType = schemas.VideoGenerationRequest
+			details := s.CalculateVideoCostDetails(tc.dims, tc.provider, nil)
+			require.True(t, details.Priced)
+			assert.InDelta(t, tc.expected, details.Cost, 1e-9)
+		})
+	}
+
+	answer := func(provider schemas.ModelProvider, model string, usage *schemas.VideoUsage) *schemas.BifrostResponse {
+		return &schemas.BifrostResponse{VideoGenerationResponse: &schemas.BifrostVideoGenerationResponse{
+			Status: schemas.VideoStatusCompleted, Usage: usage, Videos: []schemas.VideoOutput{{ContentType: "video/mp4"}},
+			ExtraFields: schemas.BifrostResponseExtraFields{RequestType: schemas.VideoRetrieveRequest, PricingRequestType: schemas.VideoGenerationRequest, RoutingInfo: routingInfoFor(provider, model)},
+		}}
+	}
+	assert.InDelta(t, omni, s.CalculateCost(answer(schemas.Gemini, "gemini-omni-flash-preview", &schemas.VideoUsage{OutputTokens: &output, InputTokens: &input}), nil), 1e-9)
+	assert.InDelta(t, seedance, s.CalculateCost(answer(schemas.BytePlus, "dreamina-seedance-2-0-260128", &schemas.VideoUsage{OutputTokens: bifrost.Ptr(108900), InputTokens: &input}), nil), 1e-9)
+
+	dims := VideoDimensionsFromResponse(answer(schemas.Gemini, "gemini-omni-flash-preview", &schemas.VideoUsage{OutputTokens: &output, InputTokens: &input}).VideoGenerationResponse)
+	assert.Equal(t, &input, dims.InputTokens, "settlement reads the input tokens the answer reported")
+	merged := VideoPricingDimensions{Model: "gemini-omni-flash-preview"}.MergedWith(dims)
+	assert.Equal(t, &input, merged.InputTokens, "the observed input tokens survive the merge with the create's dimensions")
 }
 
 // Input video tokens are priced at the video token rate, in chat, embedding and batch pricing.
