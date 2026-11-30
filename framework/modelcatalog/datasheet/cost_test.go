@@ -7640,6 +7640,33 @@ func TestOperatorOverridePatchesAKlingForkRow(t *testing.T) {
 
 // TestKlingPricingDimensions (TXE-9110): the response's input seconds and the request's voices
 // reach the dimensions; the dynamic range survives as a billing selector.
+// TestKlingSettlesOnTheOutputSecondsItBills (TXE-9110): Kling 4.0 bills usage.output_duration,
+// the target length, which the rendered clip can miss. A 5 s target rendered as 5.6 s settles at
+// 5 s, on the settlement path (dimensions from the response) and on the answer's own price; a
+// response without billed seconds keeps pricing the clip's seconds.
+func TestKlingSettlesOnTheOutputSecondsItBills(t *testing.T) {
+	store, _ := fliqStore(t)
+	resp := &schemas.BifrostVideoGenerationResponse{
+		Model: "kling-4.0", Status: schemas.VideoStatusCompleted, Seconds: schemas.Ptr("5.6"),
+		Usage:  &schemas.VideoUsage{OutputSeconds: schemas.Ptr(5.6), OutputBilledSeconds: schemas.Ptr(5.0)},
+		Videos: []schemas.VideoOutput{{ContentType: "video/mp4"}},
+		ExtraFields: schemas.BifrostResponseExtraFields{RequestType: schemas.VideoGenerationRequest,
+			RoutingInfo: schemas.RoutingInfo{Provider: schemas.Kling, Model: "kling-4.0"}},
+	}
+	dims := VideoDimensionsFromResponse(resp)
+	require.NotNil(t, dims.Seconds)
+	assert.Equal(t, 5, *dims.Seconds, "settled on the billed 5 s, not the rendered 5.6")
+	details := store.CalculateVideoCostDetails(dims, schemas.Kling, nil)
+	require.True(t, details.Priced)
+	assert.InDelta(t, 5*0.235, details.Cost, 1e-9)
+	assert.InDelta(t, 5*0.235, store.CalculateCost(&schemas.BifrostResponse{VideoGenerationResponse: resp}, nil), 1e-9)
+
+	resp.Usage.OutputBilledSeconds = nil
+	dims = VideoDimensionsFromResponse(resp)
+	require.NotNil(t, dims.Seconds)
+	assert.Equal(t, 6, *dims.Seconds, "without billed seconds the clip's 5.6 s rounds to 6")
+}
+
 func TestKlingPricingDimensions(t *testing.T) {
 	dims := VideoDimensionsFromResponse(&schemas.BifrostVideoGenerationResponse{Model: "kling-4.0",
 		Usage: &schemas.VideoUsage{InputSeconds: schemas.Ptr(8.03)}})

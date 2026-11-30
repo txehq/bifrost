@@ -835,6 +835,22 @@ func VideoSeconds(value string) (seconds int, ok bool) {
 	return max(1, int(math.Round(parsed))), true
 }
 
+// VideoPricedSeconds is the whole seconds a terminal video response is priced by: the output
+// seconds the vendor reports billing (usage.output_billed_seconds: Kling 4.0 and 4.0 Flash bill
+// the target duration, which the rendered clip can miss by a fraction or more; fork, TXE-9110),
+// else the clip's reported seconds. ok is false when the response reports neither.
+func VideoPricedSeconds(resp *schemas.BifrostVideoGenerationResponse) (int, bool) {
+	if resp.Usage != nil && resp.Usage.OutputBilledSeconds != nil {
+		if seconds, ok := VideoSeconds(strconv.FormatFloat(*resp.Usage.OutputBilledSeconds, 'f', -1, 64)); ok {
+			return seconds, true
+		}
+	}
+	if resp.Seconds != nil {
+		return VideoSeconds(*resp.Seconds)
+	}
+	return 0, false
+}
+
 func VideoDimensionsFromResponse(resp *schemas.BifrostVideoGenerationResponse) VideoPricingDimensions {
 	if resp == nil {
 		return VideoPricingDimensions{}
@@ -845,10 +861,8 @@ func VideoDimensionsFromResponse(resp *schemas.BifrostVideoGenerationResponse) V
 		SizeReported: resp.Size != "",
 		OutputCount:  videoClipCount(resp.Videos),
 	}
-	if resp.Seconds != nil {
-		if seconds, ok := VideoSeconds(*resp.Seconds); ok {
-			dims.Seconds = &seconds
-		}
+	if seconds, ok := VideoPricedSeconds(resp); ok {
+		dims.Seconds = &seconds
 	}
 	if resp.Usage != nil && resp.Usage.Cost != nil && resp.Usage.Cost.TotalCost > 0 {
 		total := resp.Usage.Cost.TotalCost
