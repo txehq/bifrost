@@ -2277,9 +2277,16 @@ const KLING_BLOCKED_TASK_ID = "893605946402811986";
 // A create whose prompt says "[pro-mode]" gets its own task id (folder 571, TXE-7357), so its settlement row
 // is not confused with folder 519's.
 const KLING_PRO_MODE_TASK_ID = "893605946402811987";
+// A Kling 4.0 task with a video input reports the durations it bills by in usage (folder 416, TXE-9110).
+const KLING_40_TASK_ID = "893605946402811988";
 const klingTask = (id, externalID) => (id === KLING_BLOCKED_TASK_ID
 	? { id, status: "failed", message: "The task failed because it triggered the content risk control of the platform", create_time: 1781080778802, update_time: 1781080794151, external_id: externalID, outputs: [], billing: [] }
-	: {
+	: id === KLING_40_TASK_ID ? {
+		id, status: "succeeded", message: "", create_time: 1781080778802, update_time: 1781080794151, external_id: externalID,
+		outputs: [{ type: "video", id: "vid_fixture_40", url: "https://kling-fixture.example.test/out40.mp4", watermark_url: "", duration: "5.04" }],
+		usage: { input_duration: "8.03", output_duration: "5" },
+		billing: [{ charge_type: "unit", amount: "9", package_type: "video" }],
+	} : {
 		id, status: "succeeded", message: "", create_time: 1781080778802, update_time: 1781080794151, external_id: externalID,
 		outputs: [{ type: "video", id: "vid_fixture_1", url: "https://kling-fixture.example.test/out.mp4", watermark_url: "", duration: "5.1" }],
 		billing: [{ charge_type: "unit", amount: "3.5", package_type: "video" }],

@@ -1,6 +1,6 @@
 ---
 title: "Kling"
-description: "Kuaishou Kling conversion guide for video generation on the Kling international site: Kling 3.0, 3.0 Omni, 2.5 Turbo and O1"
+description: "Kuaishou Kling conversion guide for video generation on the Kling international site: Kling 4.0, 4.0 Flash, 3.0 Turbo, 3.0, 3.0 Omni, O1, 2.6 and 2.5 Turbo"
 icon: "k"
 ---
 
@@ -9,12 +9,13 @@ icon: "k"
 Kling is Kuaishou's video generation model family. Bifrost's `kling` provider serves it through the API of the Kling international site, on Kling's new design standard. Key characteristics:
 
 - **Asynchronous tasks.** A create returns a task object; the caller queries it until it is `completed` or `failed`. Every create, query and list is one call to Kling: Bifrost stores no task, retries nothing and polls nothing.
-- **One create path per model and input.** Bifrost picks `/text-to-video/{model}`, `/image-to-video/{model}` or `/omni-video/{model}` from the model name and from whether the request has a first frame.
+- **One create path per model and input.** Bifrost picks `/text-to-video/{model}`, `/image-to-video/{model}` or `/omni-video/{model}` from the model name and the request's inputs: a request with a frame goes to image-to-video, one without to text-to-video, and on Kling 4.0 and 4.0 Flash a request either path cannot take (reference images or videos, a video to edit, elements, voices, audio, `adaptive`, or an aspect ratio with a first frame) goes to omni-video.
 - **The caller's own task id.** `client_reference_id` is sent as Kling's `options.external_task_id`, and the task can be queried by it. `callback_url` is sent as `options.callback_url`; Kling notifies that address itself and can sign the notification. Bifrost receives no callback.
 - **Units.** Kling reports what a task consumed in `billing[]`. Bifrost returns the Units as `usage.vendor_cost` with unit `unit`.
+- **Priced without a datasheet row.** Bifrost carries the eight models' retail prices from Kling's pricing page (Balance view) as built-in pricing overrides on the `kling` provider: per output second by resolution, with and without audio, with a voice reference (2.6), with a reference video, the HDR surcharge (4.0), and Kling 4.0's input-video billing (output × 2 when the input is no longer than the output, else input + output). A request under a dollar budget is priced and admitted. An operator's own override for a model, in any scope, wins over the built-in one.
 - **No cancel and no delete.** Kling has neither API. The cancel route answers `400` `provider_cancel_unsupported`; results are kept by Kling for 30 days.
 
-Source: Kling's API reference, [kling.ai/document-api](https://kling.ai/document-api/api/video/3-0-omni/text-to-video). The legacy API (`/v1/videos/...`, access key and secret key) is not served.
+Source: Kling's API reference, [kling.ai/document-api](https://kling.ai/document-api/api/video/4-0), read 2026-11-30. The legacy API (`/v1/videos/...`, access key and secret key) is not served.
 
 ### Supported operations
 
@@ -30,14 +31,26 @@ Source: Kling's API reference, [kling.ai/document-api](https://kling.ai/document
 
 ### Models
 
-| Model | Create path | `seconds` | `resolution` | `aspect_ratio` | `audio` |
-|-------|-------------|-----------|--------------|----------------|---------|
-| `kling-3.0` | `/text-to-video/kling-3.0` without a first frame | 3 to 15 | `720p`, `1080p`, `4k` | `16:9`, `9:16`, `1:1` | `true` → `native`, `false` → `off` |
-| `kling-3.0` | `/image-to-video/kling-3.0` with a first frame | 3 to 15 | `720p`, `1080p`, `4k` | not taken | `true` → `native`, `false` → `off` |
-| `kling-3.0-omni` | `/omni-video/kling-3.0-omni` | 3 to 15 | `720p`, `1080p`, `4k` | `16:9`, `9:16`, `1:1` | `true` → `native`, `false` → `off` |
-| `kling-2.5-turbo` | `/text-to-video/kling-2.5-turbo` without a first frame | 5, 10 | `720p`, `1080p` | `16:9`, `9:16`, `1:1` | not taken |
-| `kling-2.5-turbo` | `/image-to-video/kling-2.5-turbo` with a first frame | 5, 10 | `720p`, `1080p` | not taken | not taken |
-| `kling-o1` | `/omni-video/kling-o1` | 3 to 10 | `720p`, `1080p` | `16:9`, `9:16`, `1:1` | `true` → `original`, `false` → `off` |
+| Model | Create path | `seconds` | `resolution` (default) | `aspect_ratio` | `audio` | Inputs |
+|-------|-------------|-----------|------------------------|----------------|---------|--------|
+| `kling-4.0` | `/text-to-video/kling-4.0` | 3 to 30 | `720p`, `1080p`, `4k` (`1080p`) | `21:9`, `16:9`, `9:16`, `1:1`, `4:3`, `3:4` | not taken | none |
+| `kling-4.0` | `/image-to-video/kling-4.0` | 3 to 30 | `720p`, `1080p`, `4k` (`1080p`) | not taken | not taken | first, middle and last frames, 10 together |
+| `kling-4.0` | `/omni-video/kling-4.0` | 3 to 30 | `720p`, `1080p`, `4k` (`1080p`) | the six above and `adaptive` | `true` → `native`; `original_audio` | frames and reference images 10, reference videos and video to edit 5 (one to edit), elements 7, voices 3, 15 together |
+| `kling-4.0-flash` | `/text-to-video/kling-4.0-flash` | 3 to 20 | `720p` | `21:9`, `16:9`, `9:16`, `1:1`, `4:3`, `3:4` | not taken | none |
+| `kling-4.0-flash` | `/image-to-video/kling-4.0-flash` | 3 to 20 | `720p` | not taken | not taken | a first frame |
+| `kling-4.0-flash` | `/omni-video/kling-4.0-flash` | 3 to 20 | `720p` | the six above and `adaptive` | `true` → `native`; `original_audio` | a first frame and reference images 10, videos 5 (one to edit), elements 7, 15 together |
+| `kling-3.0-turbo` | `/text-to-video/kling-3.0-turbo` | 3 to 15 | `720p`, `1080p` (`720p`) | `16:9`, `9:16`, `1:1` | not taken | none |
+| `kling-3.0-turbo` | `/image-to-video/kling-3.0-turbo` | 3 to 15 | `720p`, `1080p` (`720p`) | not taken | not taken | a first frame |
+| `kling-3.0` | `/text-to-video/kling-3.0` | 3 to 15 | `720p`, `1080p`, `4k` (`720p`) | `16:9`, `9:16`, `1:1` | `true` → `native`, `false` → `off` | none |
+| `kling-3.0` | `/image-to-video/kling-3.0` | 3 to 15 | `720p`, `1080p`, `4k` (`720p`) | not taken | `true` → `native`, `false` → `off` | a first frame, a last frame, elements 3 |
+| `kling-3.0-omni` | `/omni-video/kling-3.0-omni` | 3 to 15 | `720p`, `1080p`, `4k` (`720p`) | `16:9`, `9:16`, `1:1` | `true` → `native`, `false` → `off`; `original_audio` | first and last frames, reference images and elements 7 (4 with a video, elements 3 with a first frame), one reference video or video to edit |
+| `kling-o1` | `/omni-video/kling-o1` | 3 to 10 (5 or 10 from a first frame alone) | `720p`, `1080p` (`720p`) | `16:9`, `9:16`, `1:1` | `true` → `original`, `false` → `off` | first and last frames, reference images and elements 7 (4 with a video), one reference video or video to edit |
+| `kling-2.6` | `/text-to-video/kling-2.6` | 5, 10 | `720p`, `1080p` (`720p`) | `16:9`, `9:16`, `1:1` | `true` → `native` (1080p only), `false` → `off` | none |
+| `kling-2.6` | `/image-to-video/kling-2.6` | 5, 10 | `720p`, `1080p` (`720p`) | not taken | `true` → `native` (1080p only), `false` → `off` | a first frame, a last frame (1080p, silent), voices 2 (with audio) |
+| `kling-2.5-turbo` | `/text-to-video/kling-2.5-turbo` | 5, 10 | `720p`, `1080p` (`720p`) | `16:9`, `9:16`, `1:1` | not taken | none |
+| `kling-2.5-turbo` | `/image-to-video/kling-2.5-turbo` | 5, 10 | `720p`, `1080p` (`720p`) | not taken | not taken | a first frame, a last frame (1080p) |
+
+`dynamic_range` (`sdr` or `hdr`) is taken by Kling 4.0 alone, and `hdr` only at `1080p` and `4k`. A combination a model's page rules out is refused too: on Kling 3.0 Omni, a reference video makes the output silent and a video to edit takes no frames and no generated audio; on O1, a reference video takes no last frame, and a first and a last frame take no reference images or elements. A rule that depends on a setting the request leaves out reads Kling's default for it, so `audio: true` on Kling 2.6 without `resolution` is refused, the default being `720p`.
 
 A model that is not in this table is refused with `400` `caller_model_unknown`: Bifrost refuses a value outside a model's tiers instead of sending it, and it cannot do that for a model whose tiers it does not know.
 
@@ -64,7 +77,7 @@ Bifrost calls `https://api-singapore.klingai.com` by default and sends the Kling
         {
           "name": "kling",
           "value": "env.KLING_API_KEY",
-          "models": ["kling-3.0", "kling-3.0-omni", "kling-2.5-turbo", "kling-o1"],
+          "models": ["kling-4.0", "kling-4.0-flash", "kling-3.0-turbo", "kling-3.0", "kling-3.0-omni", "kling-o1", "kling-2.6", "kling-2.5-turbo"],
           "weight": 1.0
         }
       ],
@@ -104,28 +117,38 @@ curl -X POST http://localhost:8080/v1/videos \
 |---------------|-------------|
 | `prompt` | `prompt` on text-to-video; a `contents` item `{type: "prompt"}` on image-to-video and omni-video |
 | `input_reference` (URL or data URL) | `contents` item `{type: "first_frame"}`; selects the image-to-video path |
-| `last_frame` (URL or data URL) | `contents` item `{type: "last_frame"}`; needs `input_reference` |
+| extra field `middle_frames` (list of URLs or data URLs) | `contents` items `{type: "middle_frame", id: "middle_<n>"}` |
+| `reference_images` (list of URLs or data URLs) | `contents` items `{type: "refer_image", id: "image_<n>"}` |
+| `last_frame` (URL or data URL) | `contents` item `{type: "last_frame"}`, after the other images; needs `input_reference` except on Kling 4.0 |
+| extra field `reference_videos` (list of URLs) | `contents` items `{type: "feature_video", id: "video_<n>"}` |
+| `video_uri` (URL) | `contents` item `{type: "base_video", id: "base_video"}`, the video to edit |
+| extra field `elements` (list of Kling element ids) | `contents` items `{type: "element", element_id, id: "element_<n>"}` |
+| extra field `voices` (list of Kling voice ids) | `contents` items `{type: "voice", voice_id, id: "voice_<n>"}` |
 | `seconds` | `settings.duration`, a whole number of seconds |
 | `resolution` | `settings.resolution` |
 | `aspect_ratio` | `settings.aspect_ratio` |
 | `audio` | `settings.audio`: `native` or `original` by model for `true`, `off` for `false` |
+| extra field `original_audio: true` | `settings.audio: "original"`, keeping the sound of the input video |
+| extra field `dynamic_range` (`sdr` or `hdr`) | `settings.dynamic_range` |
 | `callback_url` | `options.callback_url`, unchanged |
 | `client_reference_id` | `options.external_task_id`, unchanged |
 | extra field `watermark` (`true` or `false`) | `options.watermark_info.enabled` |
 | any other extra field (for example `multi_shot`) | `settings.<name>` |
 
-A URL input is sent to Kling unchanged. A data URL is sent as its Base64 payload, the form Kling takes.
+`<n>` counts from 1 in the order the request lists the inputs, so a prompt cites the second reference image as `@image_2` and the first voice as `@voice_1`.
+
+A URL input is sent to Kling unchanged. A data URL image is sent as its Base64 payload, the form Kling takes.
 
 `negative_prompt` has no Kling field (Kling reads negative descriptions from the prompt itself) and is not sent.
 
 These are refused with `400`, `extra_fields.error_type` `caller_unsupported_parameter` and the field in `error.param`, and nothing is sent to Kling:
 
-- `seconds`, `resolution` or `aspect_ratio` outside the model's tiers above. A value is never rounded or clamped.
-- `aspect_ratio` with a first frame on `kling-3.0` or `kling-2.5-turbo`, and `audio` on `kling-2.5-turbo`: those paths have no such setting.
-- `seed`, `size`, `output_format`, `reference_images`, `video_uri`, `expires_after_seconds`, `output_storage_uri`: Kling has no parameter for them.
-- `last_frame` without `input_reference`: Kling does not generate from a last frame alone.
+- `seconds`, `resolution`, `aspect_ratio`, `audio` or `dynamic_range` outside the model's tiers above, and any input beyond the counts above. A value is never rounded or clamped.
+- A setting or an input the chosen path does not take, and a combination its page rules out (above).
+- `seed`, `size`, `output_format`, `expires_after_seconds`, `output_storage_uri`: Kling has no parameter for them.
+- `middle_frames`, `reference_videos`, `elements` or `voices` that is not a list of non-empty strings, `original_audio` that is not `true` or `false`, and `original_audio` with `audio: false`.
 
-An extra field named `duration`, `resolution`, `aspect_ratio`, `audio`, `model`, `prompt`, `contents`, `settings` or `options` is refused with `400` `caller_invalid_request`: it would overwrite a converted value. So is an extra field named `stream`, `model_id`, `version`, `deployment`, `deployment_id` or `engine`: the gateway alone decides the model and whether a request streams. Names are compared ignoring case and underscores.
+An extra field named `duration`, `resolution`, `aspect_ratio`, `audio`, `dynamic_range` (in another spelling), `model`, `prompt`, `contents`, `settings` or `options` is refused with `400` `caller_invalid_request`: it would overwrite a converted value. So is an extra field named `stream`, `model_id`, `version`, `deployment`, `deployment_id` or `engine`: the gateway alone decides the model and whether a request streams. Names are compared ignoring case and underscores.
 
 ## The task object
 
@@ -147,7 +170,9 @@ Both return the same task object, whose `id` is Kling's task id. A query Kling r
 | `update_time` (ms) of a succeeded task | `completed_at` (s) |
 | completion + 30 days (Kling keeps a result for 30 days) | `expires_at` |
 | `outputs[]` of type `video`: `url`, `id` | `videos[]`: `type: "url"`, `url`, `id`, `content_type: "video/mp4"` |
-| `outputs[].duration` | `seconds`, and `usage.output_seconds` |
+| `outputs[].duration` | `seconds`, and `usage.output_seconds`, the length delivered |
+| `usage.input_duration` (Kling 4.0 and 4.0 Flash, with a video input) | `usage.input_seconds` |
+| `usage.output_duration` (Kling 4.0 and 4.0 Flash) | `usage.output_billed_seconds`, the output seconds Kling bills |
 | `billing[]` records with `charge_type: "unit"`, summed | `usage.vendor_cost{amount, unit: "unit"}` |
 | `message` of a failed task | `error.message` |
 | a failed task whose `message` names the platform's content risk control | `content_filter{filtered_count: 1, reasons: [message]}` |
