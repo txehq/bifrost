@@ -126,8 +126,8 @@ func TestKlingImage40CreateBody(t *testing.T) {
 				`"options":{"callback_url":"https://hooks.tokun.sh/v/` + klingReferenceID + `","external_task_id":"` + klingReferenceID + `","watermark_info":{"enabled":true}}}`,
 		},
 		{
-			name:   "a series of ten",
-			params: &schemas.ImageGenerationParameters{Resolution: "4K", ExtraParams: map[string]any{"resolution": "4K", "result_type": "series", "series_amount": float64(10)}},
+			name:   "series_amount alone asks for a series of ten",
+			params: &schemas.ImageGenerationParameters{Resolution: "4K", ExtraParams: map[string]any{"resolution": "4K", "series_amount": float64(10)}},
 			want: `{"contents":[{"type":"prompt","text":"a red fox in the snow, @image_1 as the style"}],` +
 				`"settings":{"result_type":"series","series_amount":10,"resolution":"4k"},` +
 				`"options":{"callback_url":"https://hooks.tokun.sh/v/` + klingReferenceID + `","external_task_id":"` + klingReferenceID + `"}}`,
@@ -318,7 +318,9 @@ func TestKlingImageTaskRefusesUndeliverableValues(t *testing.T) {
 		{"a series of 10 on 3.0 Omni", "kling-image-v3-omni", "series_amount", &schemas.ImageGenerationParameters{ExtraParams: map[string]any{"result_type": "series", "series_amount": float64(10)}}},
 		{"a series of 1", "kling-image-4.0", "series_amount", &schemas.ImageGenerationParameters{ExtraParams: map[string]any{"result_type": "series", "series_amount": float64(1)}}},
 		{"a fractional series", "kling-image-4.0", "series_amount", &schemas.ImageGenerationParameters{ExtraParams: map[string]any{"result_type": "series", "series_amount": 2.5}}},
-		{"series_amount without a series", "kling-image-4.0", "series_amount", &schemas.ImageGenerationParameters{ExtraParams: map[string]any{"series_amount": float64(3)}}},
+		{"series_amount with result_type single", "kling-image-4.0", "series_amount", &schemas.ImageGenerationParameters{ExtraParams: map[string]any{"result_type": "single", "series_amount": float64(3)}}},
+		{"series_amount with n", "kling-image-4.0", "n", &schemas.ImageGenerationParameters{N: schemas.Ptr(2), ExtraParams: map[string]any{"series_amount": float64(3)}}},
+		{"series_amount on O1", "kling-image-o1", "series_amount", &schemas.ImageGenerationParameters{ExtraParams: map[string]any{"series_amount": float64(3)}}},
 		{"an unknown result type", "kling-image-4.0", "result_type", &schemas.ImageGenerationParameters{ExtraParams: map[string]any{"result_type": "long"}}},
 		{"two images on the generations endpoint", "kling-image-v3", "input_images", &schemas.ImageGenerationParameters{InputImages: []string{"https://example.test/a.png", "https://example.test/b.png"}}},
 		{"eleven references", "kling-image-4.0", "input_images", &schemas.ImageGenerationParameters{

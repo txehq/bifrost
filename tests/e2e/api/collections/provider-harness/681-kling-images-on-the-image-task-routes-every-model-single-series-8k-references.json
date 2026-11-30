@@ -159,7 +159,7 @@
       }
     },
     {
-      "name": "681.4 kling/kling-image-4.0 POST /v1/images/generations/tasks - a series of five at 4K (kling images)",
+      "name": "681.4 kling/kling-image-4.0 POST /v1/images/generations/tasks - series_amount alone asks for a series of five at 4K (kling images)",
       "event": [
         {
           "listen": "prerequest",
@@ -210,7 +210,7 @@
         },
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"model\": \"kling/kling-image-4.0\",\n  \"prompt\": \"the same garden through five seasons\",\n  \"resolution\": \"4K\",\n  \"result_type\": \"series\",\n  \"series_amount\": 5\n}"
+          "raw": "{\n  \"model\": \"kling/kling-image-4.0\",\n  \"prompt\": \"the same garden through five seasons\",\n  \"resolution\": \"4K\",\n  \"series_amount\": 5\n}"
         }
       }
     },
@@ -1214,11 +1214,11 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('result_type is refused as caller_unsupported_parameter naming the field', function () {",
+              "pm.test('series_amount is refused as caller_unsupported_parameter naming the field', function () {",
               "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(400);",
               "  var j = pm.response.json();",
               "  pm.expect(j.extra_fields && j.extra_fields.error_type, 'error_type: ' + pm.response.text()).to.eql('caller_unsupported_parameter');",
-              "  pm.expect(j.error && j.error.param, 'error.param: ' + pm.response.text()).to.eql('result_type');",
+              "  pm.expect(j.error && j.error.param, 'error.param: ' + pm.response.text()).to.eql('series_amount');",
               "});"
             ]
           }
@@ -1246,7 +1246,7 @@
         },
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"model\": \"kling/kling-image-o1\",\n  \"prompt\": \"four views of one chair\",\n  \"result_type\": \"series\",\n  \"series_amount\": 4\n}"
+          "raw": "{\n  \"model\": \"kling/kling-image-o1\",\n  \"prompt\": \"four views of one chair\",\n  \"series_amount\": 4\n}"
         }
       }
     },

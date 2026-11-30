@@ -375,6 +375,10 @@ func (in *klingImageTaskInput) readExtraParams(extra map[string]any, typedResolu
 				schemas.BoundEchoedName(name)))
 		}
 	}
+	// series_amount alone asks for a series (the TXE-9128 contract), so result_type need not be sent.
+	if in.seriesAmount != nil && in.resultType == "" {
+		in.resultType = klingResultSeries
+	}
 	return nil
 }
 
@@ -458,15 +462,19 @@ func (in *klingImageTaskInput) validate() *schemas.BifrostError {
 	// Single images or a series.
 	if in.resultType == klingResultSeries {
 		if spec.seriesMax == 0 {
-			return refuseKling(klingExtraResultType, fmt.Sprintf("kling: %s makes no image series", in.model))
+			param := klingExtraResultType
+			if in.seriesAmount != nil {
+				param = klingExtraSeriesAmount
+			}
+			return refuseKling(param, fmt.Sprintf("kling: %s makes no image series", in.model))
 		}
 		if in.n != nil {
-			return refuseKling("n", "kling: n has no effect on a series; the series' count is series_amount")
+			return refuseKling("n", "kling: n and series_amount cannot be sent together; a series' count is series_amount")
 		}
 	}
 	if in.seriesAmount != nil {
 		if in.resultType != klingResultSeries {
-			return refuseKling(klingExtraSeriesAmount, "kling: series_amount needs result_type \"series\"")
+			return refuseKling(klingExtraSeriesAmount, "kling: series_amount makes a series, so it cannot be sent with result_type \"single\"")
 		}
 		if amount, isCount := in.seriesAmount.(int); isCount && (amount < klingSeriesMin || amount > spec.seriesMax) {
 			return refuseKling(klingExtraSeriesAmount, fmt.Sprintf("kling: series_amount %d is outside %d to %d for %s",

@@ -9070,18 +9070,15 @@ func TestCalculateCost_ImageTaskCreatePricedAtItsTier(t *testing.T) {
 	assert.InDelta(t, 0.04, s.CalculateCost(create(nil), nil), 1e-12, "no tier asked for: the 1K rate")
 }
 
-// TXE-9122: the Kling image overrides shipped in examples/pricing-overrides/kling-images.json price
-// every image task create at Kling's image pricing page, Balance view (research §4.3): Image 4.0's
-// references at $0.003 each and its outputs by tier up to 8K, 3.0 Omni's 4K apart from 1K and 2K,
-// and Image 2.1's image-to-image at twice its text-to-image rate. Kling has no datasheet row, so
-// the overrides alone price it, and no model is left unpriced.
-func TestCalculateCost_KlingImageOverridesPriceEveryVariant(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "pricing-overrides", "kling-images.json"))
-	require.NoError(t, err)
-	var overrides []configstoreTables.TablePricingOverride
-	require.NoError(t, json.Unmarshal(raw, &overrides))
-	s := testStoreWithPricing(map[string]configstoreTables.TableModelPricing{})
-	require.NoError(t, s.SetOverrides(overrides))
+// TXE-9122: the Kling image fork rows (forkrows.go) price every image task create at Kling's image
+// pricing page, Balance view (research §4.3): Image 4.0's references at $0.003 each and its outputs
+// by tier up to 8K, 3.0 Omni's 4K apart from 1K and 2K, and Image 2.1's image-to-image at twice its
+// text-to-image rate. Upstream has no Kling row, so the fork rows alone price it, and no model is
+// left unpriced.
+func TestCalculateCost_KlingImageForkRowsPriceEveryVariant(t *testing.T) {
+	s := testStoreWithPricing(nil)
+	rows, _ := datasheetRows(map[string]Entry{})
+	s.applyPricingRows(rows)
 
 	create := func(requestType schemas.RequestType, model, resolution string, images, inputs int) *schemas.BifrostResponse {
 		return &schemas.BifrostResponse{ImageTaskResponse: &schemas.BifrostImageTaskResponse{
