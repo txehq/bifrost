@@ -97,6 +97,9 @@ type VideoPricingDimensions struct {
 	// tokens, Gemini Omni's video tokens). A model priced per video token is billed by them
 	// rather than by seconds (TXE-7357).
 	OutputTokens *int `json:"output_tokens,omitempty"`
+	// InputTokens is the input tokens the vendor reported over every modality (Gemini Omni's
+	// text, image and video inputs). A row with an input token rate bills them (fork, TXE-9111).
+	InputTokens *int `json:"input_tokens,omitempty"`
 
 	// OutputCount is how many clips the job actually returned. It is 0 until the
 	// job produces them, and a job that has not finished still owes one clip's
@@ -178,6 +181,9 @@ func (d VideoPricingDimensions) MergedWith(observed VideoPricingDimensions) Vide
 	}
 	if observed.OutputTokens != nil {
 		out.OutputTokens = observed.OutputTokens
+	}
+	if observed.InputTokens != nil {
+		out.InputTokens = observed.InputTokens
 	}
 	// The vendor's own count of the input images it billed wins over the request's.
 	if observed.InputImages != nil {
@@ -504,6 +510,7 @@ func (d VideoPricingDimensions) job() videoJob {
 		mode:         d.PricedMode(),
 		videoInput:   d.VideoInput != nil && *d.VideoInput,
 		outputTokens: d.OutputTokens,
+		inputTokens:  d.InputTokens,
 		inputImages:  intValue(d.InputImages),
 	}
 }
@@ -808,6 +815,11 @@ func VideoDimensionsFromResponse(resp *schemas.BifrostVideoGenerationResponse) V
 		if resp.Usage.OutputTokens != nil && *resp.Usage.OutputTokens > 0 {
 			tokens := *resp.Usage.OutputTokens
 			dims.OutputTokens = &tokens
+		}
+		// Fork (TXE-9111): the input tokens, which Gemini Omni reports for every modality.
+		if resp.Usage.InputTokens != nil && *resp.Usage.InputTokens > 0 {
+			tokens := *resp.Usage.InputTokens
+			dims.InputTokens = &tokens
 		}
 		if resp.Usage.InputSeconds != nil && *resp.Usage.InputSeconds > 0 {
 			dims.VideoInput = schemas.Ptr(true)

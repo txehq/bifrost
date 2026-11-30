@@ -932,6 +932,9 @@ type VideoAccountingDebug struct {
 	Mode         string `json:"mode,omitempty"`
 	VideoInput   *bool  `json:"video_input,omitempty"`
 	OutputTokens *int   `json:"output_tokens,omitempty"`
+	// InputTokens is the input tokens the vendor reported (Gemini Omni), billed at the row's
+	// input token rate (fork, TXE-9111). A reprice reads them from here.
+	InputTokens *int `json:"input_tokens,omitempty"`
 	// InputImages is how many images the job sent as input (first frame, last frame, reference
 	// images); those beyond the row's free allowance are billed per image (fork, TXE-7409).
 	InputImages *int `json:"input_images,omitempty"`

@@ -1,0 +1,531 @@
+{
+  "source": "https://getbifrost.ai/datasheet",
+  "fetched": "2026-11-30",
+  "rows": {
+    "byteplus/dreamina-seedance-2-0-260128": {
+      "base_model": "dreamina-seedance-2-0",
+      "provider": "byteplus",
+      "mode": "video_generation",
+      "output_cost_per_video_token": 0.000007,
+      "supported_modalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "supported_output_modalities": [
+        "video"
+      ],
+      "supports_image_input": true,
+      "supports_video_input": true,
+      "source": "https://ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing.md"
+    },
+    "byteplus/dreamina-seedance-2-0-fast-260128": {
+      "base_model": "dreamina-seedance-2-0-fast",
+      "provider": "byteplus",
+      "mode": "video_generation",
+      "output_cost_per_video_token": 0.0000056,
+      "supported_modalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "supported_output_modalities": [
+        "video"
+      ],
+      "supports_image_input": true,
+      "supports_video_input": true,
+      "source": "https://ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing.md"
+    },
+    "byteplus/dreamina-seedance-2-0-mini-260615": {
+      "base_model": "dreamina-seedance-2-0-mini",
+      "provider": "byteplus",
+      "mode": "video_generation",
+      "output_cost_per_video_token": 0.0000035,
+      "supported_modalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "supported_output_modalities": [
+        "video"
+      ],
+      "supports_image_input": true,
+      "supports_video_input": true,
+      "source": "https://ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing.md"
+    },
+    "byteplus/dreamina-seedance-2-5-260628": {
+      "base_model": "dreamina-seedance-2-5",
+      "provider": "byteplus",
+      "mode": "video_generation",
+      "output_cost_per_video_token": 0.0000107,
+      "supported_modalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "supported_output_modalities": [
+        "video"
+      ],
+      "supports_image_input": true,
+      "supports_video_input": true,
+      "source": "https://ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing.md"
+    },
+    "gemini/gemini-3-pro-image": {
+      "input_cost_per_image": 0.0011,
+      "input_cost_per_token": 0.000002,
+      "input_cost_per_token_batches": 0.000001,
+      "input_cost_per_token_flex": 0.000001,
+      "input_cost_per_token_priority": 0.0000036,
+      "max_input_tokens": 65536,
+      "max_output_tokens": 32768,
+      "mode": "image_generation",
+      "output_cost_per_image": 0.134,
+      "output_cost_per_image_token": 0.00012,
+      "output_cost_per_image_token_batches": 0.00006,
+      "output_cost_per_token": 0.000012,
+      "rpm": 1000,
+      "supports_logprobs": false,
+      "tpm": 4000000,
+      "output_cost_per_token_batches": 0.000006,
+      "output_cost_per_token_flex": 0.000006,
+      "output_cost_per_token_priority": 0.0000216,
+      "source": "https://ai.google.dev/gemini-api/docs/pricing",
+      "supported_endpoints": [
+        "/v1/chat/completions",
+        "/v1/images/generations",
+        "/v1/images/edits"
+      ],
+      "supported_modalities": [
+        "text",
+        "image"
+      ],
+      "supported_output_modalities": [
+        "text",
+        "image"
+      ],
+      "supports_function_calling": false,
+      "supports_prompt_caching": false,
+      "supports_response_schema": false,
+      "supports_system_messages": true,
+      "supports_vision": true,
+      "supports_web_search": true,
+      "search_context_cost_per_query": {
+        "search_context_size_low": 0.014,
+        "search_context_size_medium": 0.014,
+        "search_context_size_high": 0.014
+      },
+      "search_free_requests": {
+        "count": 5000,
+        "period": "month",
+        "shared_group": "gemini-3"
+      },
+      "web_search_billing_unit": "per_query",
+      "supports_reasoning": true,
+      "provider": "gemini",
+      "base_model": "gemini-3-pro-image"
+    },
+    "gemini/gemini-3.1-flash-image": {
+      "input_cost_per_token": 5e-7,
+      "input_cost_per_token_batches": 2.5e-7,
+      "max_input_tokens": 131072,
+      "max_output_tokens": 32768,
+      "mode": "image_generation",
+      "output_cost_per_image": 0.045,
+      "output_cost_per_image_token": 0.00006,
+      "output_cost_per_image_token_batches": 0.00003,
+      "output_cost_per_token": 0.000003,
+      "output_cost_per_token_batches": 0.0000015,
+      "reasoning_effort_levels": [
+        "none",
+        "minimal",
+        "high"
+      ],
+      "rpm": 1000,
+      "search_context_cost_per_query": {
+        "search_context_size_low": 0.014,
+        "search_context_size_medium": 0.014,
+        "search_context_size_high": 0.014
+      },
+      "search_free_requests": {
+        "count": 5000,
+        "period": "month",
+        "shared_group": "gemini-3"
+      },
+      "source": "https://ai.google.dev/gemini-api/docs/deprecations",
+      "successor_model": "gemini/gemini-nano-banana-2.1",
+      "supported_endpoints": [
+        "/v1/chat/completions",
+        "/v1/images/generations",
+        "/v1/images/edits"
+      ],
+      "supported_modalities": [
+        "text",
+        "image"
+      ],
+      "supported_output_modalities": [
+        "text",
+        "image"
+      ],
+      "supports_function_calling": false,
+      "supports_logprobs": false,
+      "supports_pdf_input": true,
+      "supports_prompt_caching": false,
+      "supports_reasoning": true,
+      "supports_response_schema": false,
+      "supports_system_messages": true,
+      "supports_vision": true,
+      "supports_web_search": true,
+      "tpm": 4000000,
+      "web_search_billing_unit": "per_query",
+      "provider": "gemini",
+      "base_model": "gemini-3.1-flash-image"
+    },
+    "gemini/gemini-3.1-flash-lite-image": {
+      "input_cost_per_image": 0.00028,
+      "input_cost_per_token": 2.5e-7,
+      "input_cost_per_token_batches": 1.25e-7,
+      "max_input_tokens": 65536,
+      "max_output_tokens": 66000,
+      "mode": "image_generation",
+      "output_cost_per_image": 0.0336,
+      "output_cost_per_image_token": 0.00003,
+      "output_cost_per_image_token_batches": 0.000015,
+      "output_cost_per_token": 0.0000015,
+      "output_cost_per_token_batches": 7.5e-7,
+      "source": "https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite-image",
+      "supported_endpoints": [
+        "/v1/chat/completions",
+        "/v1/completions",
+        "/v1/batch"
+      ],
+      "supported_modalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "supported_output_modalities": [
+        "text",
+        "image"
+      ],
+      "supports_function_calling": false,
+      "supports_logprobs": false,
+      "supports_minimal_reasoning_effort": true,
+      "supports_pdf_input": true,
+      "supports_prompt_caching": false,
+      "supports_reasoning": false,
+      "supports_response_schema": true,
+      "supports_system_messages": true,
+      "supports_vision": true,
+      "supports_web_search": false,
+      "provider": "gemini",
+      "base_model": "gemini-3.1-flash-lite-image",
+      "max_tokens": 66000
+    },
+    "gemini/gemini-nano-banana-2.1": {
+      "input_cost_per_token": 0.0000015,
+      "input_cost_per_token_batches": 7.5e-7,
+      "max_input_tokens": 131072,
+      "max_output_tokens": 32768,
+      "mode": "image_generation",
+      "output_cost_per_image": 0.0336,
+      "output_cost_per_image_token": 0.00003,
+      "output_cost_per_image_token_batches": 0.000015,
+      "output_cost_per_token": 0.0000075,
+      "output_cost_per_token_batches": 0.00000375,
+      "reasoning_effort_levels": [
+        "none",
+        "minimal",
+        "medium",
+        "high"
+      ],
+      "rpm": 1000,
+      "search_context_cost_per_query": {
+        "search_context_size_low": 0.014,
+        "search_context_size_medium": 0.014,
+        "search_context_size_high": 0.014
+      },
+      "source": "https://ai.google.dev/gemini-api/docs/pricing",
+      "supported_endpoints": [
+        "/v1/chat/completions",
+        "/v1/images/generations",
+        "/v1/images/edits"
+      ],
+      "supported_modalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "supported_output_modalities": [
+        "text",
+        "image"
+      ],
+      "supports_function_calling": false,
+      "supports_logprobs": false,
+      "supports_minimal_reasoning_effort": true,
+      "supports_pdf_input": true,
+      "supports_prompt_caching": false,
+      "supports_reasoning": true,
+      "supports_response_schema": false,
+      "supports_system_messages": true,
+      "supports_vision": true,
+      "supports_web_search": true,
+      "tpm": 4000000,
+      "web_search_billing_unit": "per_query",
+      "provider": "gemini",
+      "base_model": "gemini-nano-banana-2.1"
+    },
+    "gemini/gemini-omni-1.2-flash": {
+      "input_cost_per_image_token": 0.0000015,
+      "input_cost_per_token": 0.0000015,
+      "input_cost_per_video_token": 0.0000015,
+      "max_input_tokens": 131072,
+      "max_output_tokens": 65536,
+      "mode": "chat",
+      "output_cost_per_reasoning_token": 0.000009,
+      "output_cost_per_token": 0.000009,
+      "output_cost_per_video_token": 0.000012,
+      "source": "https://ai.google.dev/gemini-api/docs/pricing",
+      "supported_endpoints": [
+        "/v1beta/interactions"
+      ],
+      "supported_modalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "supported_output_modalities": [
+        "text",
+        "video",
+        "audio"
+      ],
+      "supports_audio_input": false,
+      "supports_audio_output": true,
+      "supports_reasoning": true,
+      "supports_system_messages": false,
+      "supports_video_input": true,
+      "supports_vision": true,
+      "provider": "gemini",
+      "base_model": "gemini-omni-1.2-flash"
+    },
+    "gpt-image-2.5-flare": {
+      "cache_read_input_image_token_cost": 0.000002,
+      "cache_read_input_image_token_cost_batches": 0.000001,
+      "cache_read_input_token_cost": 0.00000125,
+      "cache_read_input_token_cost_batches": 6.25e-7,
+      "input_cost_per_token": 0.000005,
+      "mode": "image_generation",
+      "input_cost_per_image_token": 0.000008,
+      "input_cost_per_image_token_batches": 0.000004,
+      "input_cost_per_token_batches": 0.0000025,
+      "output_cost_per_image_token": 0.00003,
+      "output_cost_per_image_token_batches": 0.000015,
+      "supported_endpoints": [
+        "/v1/images/generations",
+        "/v1/images/edits",
+        "/v1/responses"
+      ],
+      "supports_vision": true,
+      "supports_pdf_input": true,
+      "source": "https://developers.openai.com/api/docs/models/gpt-image-2.5-flare",
+      "provider": "openai",
+      "base_model": "gpt-image-2.5-flare",
+      "web_search_cost_per_request": 0.01,
+      "web_search_billing_unit": "per_request",
+      "output_cost_per_token": 0.00003,
+      "supported_modalities": [
+        "text",
+        "image"
+      ],
+      "supported_output_modalities": [
+        "image"
+      ],
+      "supports_image_input": true,
+      "supports_prompt_caching": true,
+      "supports_function_calling": false,
+      "supports_tool_choice": false,
+      "supports_response_schema": false,
+      "supports_native_streaming": false,
+      "supports_reasoning": false,
+      "metadata": {
+        "notes": "Fastest GPT Image 2.5 variant for everyday generation. Quality settings: low, medium, high, xhigh, max, auto. Image cached input is $2.00/1M (0.000002 per token); text output is not billed. Token rates match gpt-image-2. No batch pricing published for this model. Rate limits are tier-based (Tier 1: 100k TPM / 5 IPM, Tier 5: 8M TPM / 250 IPM); Free tier not supported. Released 2026-09-08."
+      }
+    },
+    "gpt-image-2.5-sunburst": {
+      "cache_read_input_image_token_cost": 0.000002,
+      "cache_read_input_image_token_cost_batches": 0.000001,
+      "cache_read_input_token_cost": 0.00000125,
+      "cache_read_input_token_cost_batches": 6.25e-7,
+      "input_cost_per_token": 0.000005,
+      "mode": "image_generation",
+      "input_cost_per_image_token": 0.000008,
+      "input_cost_per_image_token_batches": 0.000004,
+      "input_cost_per_token_batches": 0.0000025,
+      "output_cost_per_image_token": 0.00003,
+      "output_cost_per_image_token_batches": 0.000015,
+      "supported_endpoints": [
+        "/v1/images/generations",
+        "/v1/images/edits",
+        "/v1/responses"
+      ],
+      "supports_vision": true,
+      "supports_pdf_input": true,
+      "source": "https://developers.openai.com/api/docs/models/gpt-image-2.5-sunburst",
+      "provider": "openai",
+      "base_model": "gpt-image-2.5-sunburst",
+      "web_search_cost_per_request": 0.01,
+      "web_search_billing_unit": "per_request",
+      "output_cost_per_token": 0.00003,
+      "supported_modalities": [
+        "text",
+        "image"
+      ],
+      "supported_output_modalities": [
+        "image"
+      ],
+      "supports_image_input": true,
+      "supports_prompt_caching": true,
+      "supports_function_calling": false,
+      "supports_tool_choice": false,
+      "supports_response_schema": false,
+      "supports_native_streaming": false,
+      "supports_reasoning": false,
+      "metadata": {
+        "notes": "Most capable GPT Image 2.5 variant (editing precision). Quality settings: low, medium, high, xhigh, max, auto. Image cached input is $2.00/1M (0.000002 per token); text output is not billed. Token rates match gpt-image-2. No batch pricing published for this model. Rate limits are tier-based (Tier 1: 100k TPM / 5 IPM, Tier 5: 8M TPM / 250 IPM); Free tier not supported. Released 2026-09-08."
+      }
+    },
+    "gpt-image-2.6-flare": {
+      "cache_read_input_image_token_cost": 0.000002,
+      "cache_read_input_image_token_cost_batches": 0.000001,
+      "cache_read_input_token_cost": 0.00000125,
+      "cache_read_input_token_cost_batches": 6.25e-7,
+      "input_cost_per_image_token": 0.000008,
+      "input_cost_per_image_token_batches": 0.000004,
+      "input_cost_per_token": 0.000005,
+      "input_cost_per_token_batches": 0.0000025,
+      "mode": "image_generation",
+      "output_cost_per_image_token": 0.00003,
+      "output_cost_per_image_token_batches": 0.000015,
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "supported_endpoints": [
+        "/v1/images/generations",
+        "/v1/images/edits"
+      ],
+      "supports_pdf_input": true,
+      "supports_vision": true,
+      "provider": "openai",
+      "base_model": "gpt-image-2.6-flare",
+      "web_search_cost_per_request": 0.01,
+      "web_search_billing_unit": "per_request"
+    },
+    "gpt-image-2.6-sunburst": {
+      "cache_read_input_image_token_cost": 0.000002,
+      "cache_read_input_image_token_cost_batches": 0.000001,
+      "cache_read_input_token_cost": 0.00000125,
+      "cache_read_input_token_cost_batches": 6.25e-7,
+      "input_cost_per_image_token": 0.000008,
+      "input_cost_per_image_token_batches": 0.000004,
+      "input_cost_per_token": 0.000005,
+      "input_cost_per_token_batches": 0.0000025,
+      "mode": "image_generation",
+      "output_cost_per_image_token": 0.00003,
+      "output_cost_per_image_token_batches": 0.000015,
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "supported_endpoints": [
+        "/v1/images/generations",
+        "/v1/images/edits"
+      ],
+      "supports_pdf_input": true,
+      "supports_vision": true,
+      "provider": "openai",
+      "base_model": "gpt-image-2.6-sunburst",
+      "web_search_cost_per_request": 0.01,
+      "web_search_billing_unit": "per_request"
+    },
+    "vertex_ai/gemini-omni-1.2-flash": {
+      "input_cost_per_token": 0.0000015,
+      "max_input_tokens": 131072,
+      "max_output_tokens": 260640,
+      "mode": "chat",
+      "output_cost_per_reasoning_token": 0.000009,
+      "output_cost_per_token": 0.000009,
+      "output_cost_per_video_token": 0.000012,
+      "source": "https://cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing",
+      "supported_endpoints": [
+        "/v1beta/interactions"
+      ],
+      "supported_modalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "supported_output_modalities": [
+        "text",
+        "video"
+      ],
+      "supports_audio_input": false,
+      "supports_audio_output": false,
+      "supports_computer_use": false,
+      "supports_function_calling": false,
+      "supports_prompt_caching": false,
+      "supports_reasoning": true,
+      "supports_response_schema": false,
+      "supports_system_messages": false,
+      "supports_tool_choice": false,
+      "supports_url_context": false,
+      "supports_video_input": true,
+      "supports_vision": true,
+      "supports_web_search": false,
+      "provider": "vertex_ai",
+      "base_model": "gemini-omni-1.2-flash"
+    },
+    "vertex_ai/veo-3.1-fast-generate-001": {
+      "max_input_tokens": 1024,
+      "mode": "video_generation",
+      "output_cost_per_second": 0.1,
+      "output_cost_per_second_1080p": 0.12,
+      "output_cost_per_second_4k": 0.3,
+      "source": "https://cloud.google.com/vertex-ai/generative-ai/pricing",
+      "successor_model": "vertex_ai/gemini-omni-1.2-flash",
+      "supported_modalities": [
+        "text"
+      ],
+      "supported_output_modalities": [
+        "video"
+      ],
+      "provider": "vertex_ai",
+      "base_model": "veo-3.1-fast-generate"
+    },
+    "vertex_ai/veo-3.1-generate-001": {
+      "max_input_tokens": 1024,
+      "mode": "video_generation",
+      "output_cost_per_second": 0.4,
+      "output_cost_per_second_4k": 0.6,
+      "source": "https://cloud.google.com/vertex-ai/generative-ai/pricing",
+      "successor_model": "vertex_ai/gemini-omni-1.2-flash",
+      "supported_modalities": [
+        "text"
+      ],
+      "supported_output_modalities": [
+        "video"
+      ],
+      "provider": "vertex_ai",
+      "base_model": "veo-3.1-generate"
+    },
+    "vertex_ai/veo-3.1-lite-generate-001": {
+      "max_input_tokens": 1024,
+      "mode": "video_generation",
+      "output_cost_per_second": 0.05,
+      "output_cost_per_second_1080p": 0.08,
+      "source": "https://cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing#veo",
+      "supported_modalities": [
+        "text",
+        "image"
+      ],
+      "supported_output_modalities": [
+        "video"
+      ],
+      "provider": "vertex_ai",
+      "base_model": "veo-3.1-lite-generate"
+    }
+  }
+}

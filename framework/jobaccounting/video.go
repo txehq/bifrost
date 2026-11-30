@@ -792,6 +792,7 @@ func videoDebugFor(videoID string, status schemas.VideoStatus, dims modelcatalog
 				Mode:         dims.PricedMode(),
 				VideoInput:   dims.VideoInput,
 				OutputTokens: dims.OutputTokens,
+				InputTokens:  dims.InputTokens,
 				InputImages:  dims.InputImages,
 				OutputCount:  dims.OutputCount,
 				Incomplete:   incomplete,
@@ -892,6 +893,7 @@ func (s *VideoSettler) RepriceFromLog(entry *logstore.Log, pricing PricingManage
 		Mode:         accounting.Mode,
 		VideoInput:   accounting.VideoInput,
 		OutputTokens: accounting.OutputTokens,
+		InputTokens:  accounting.InputTokens,
 		// Input images beyond the free allowance are billed per image (TXE-7409).
 		InputImages: accounting.InputImages,
 		OutputCount: accounting.OutputCount,

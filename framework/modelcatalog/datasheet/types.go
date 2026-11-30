@@ -573,9 +573,10 @@ type Options struct {
 	OutputCostPerVideoPerSecondStandard        *float64 `json:"output_cost_per_video_per_second_standard,omitempty"`
 	OutputCostPerVideoPerSecondStandardAudio   *float64 `json:"output_cost_per_video_per_second_standard_audio,omitempty"`
 	// FreeInputImages is how many of a video job's input images (first frame, last frame,
-	// reference images) are included before input_cost_per_image applies (fork, TXE-7409).
-	// Upstream publishes it as provider_specific_entry.minimax_free_input_images (MiniMax-H3 5,
-	// MiniMax-H3-Max 2); Entry.UnmarshalJSON reads it from there. Unset means none are free.
+	// reference images), or of an image request's input images, are included before
+	// input_cost_per_image applies (fork, TXE-7409, TXE-9111). Upstream publishes it as
+	// provider_specific_entry.minimax_free_input_images (MiniMax-H3 5, MiniMax-H3-Max 2);
+	// Entry.UnmarshalJSON reads it from there. Unset means none are free.
 	FreeInputImages *float64 `json:"free_input_images,omitempty"`
 
 	// Costs - Other.
@@ -793,6 +794,7 @@ type costInput struct {
 	videoSize           string // e.g. "1920x1080", used for resolution-banded video pricing
 	videoCount          int    // generated clips on the response; 0 until the job returns them
 	videoOutputTokens   *int   // output video tokens the vendor reported (fork, TXE-7357)
+	videoInputTokens    *int   // input tokens the vendor reported on a video job (fork, TXE-9111)
 	videoInputSeconds   bool   // the vendor billed input video seconds: the job had a video input (TXE-7357)
 	videoInputImages    int    // input images the vendor received, as the create reported them (fork, TXE-7409)
 	// embeddingVideoSeconds and embeddingVideoInterval are the seconds of video an embedding

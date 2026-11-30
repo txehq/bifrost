@@ -1,0 +1,282 @@
+{
+  "name": "665. fliq's Google and BytePlus video models are priced under a dollar budget by the fork's pricing rows (fork pricing rows, unpriced-budget)",
+  "description": "TXE-9111. Local fixture regression: run with videoSettlementFixture=1 against the gateway of tests/e2e/api/provider_config/video-settlement.config.json, with tests/e2e/api/runners/provider-error-fixture.mjs as the only upstream and its price book. That config turns provider job accounting on: without it a video create under a dollar budget is refused job_unsettled before its price is read. The upstream datasheet files gemini-omni-1.2-flash in chat mode only and has no row for Seedance 2.5 Flash, so under a dollar budget the unpriced-model gate (TXE-7957) refused a video create on them with 403 model_unpriced. The fork adds pricing rows for them (framework/modelcatalog/datasheet/forkrows.go): Omni video at $1.50 per 1M input tokens and $12.00 per 1M output video tokens, Seedance 2.5 Flash at $7.00 per 1M video tokens, under its official id and under the name the Jimeng proxy serves it as. Each create is now admitted; a Seedance id with no row is still refused, so the gate is on in this run. Seedream on the Jimeng proxy is priced by the same rows under the custom provider jimeng, which the fixture config does not define; the datasheet test TestEveryFliqModelResolvesAPrice covers it.",
+  "item": [
+    {
+      "name": "665.1 gemini/gemini-omni-1.2-flash POST /v1/videos under a dollar budget is admitted, not refused as unpriced (fork pricing rows)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-vk",
+            "value": "{{fprBudgetVk}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"model\": \"gemini/gemini-omni-1.2-flash\", \"prompt\": \"a marble on a track\", \"seconds\": \"8\", \"aspect_ratio\": \"16:9\", \"resolution\": \"720p\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}",
+              "// A run-scoped key over the fixture's gemini and byteplus, funded by a $100 dollar budget.",
+              "var BASE = pm.variables.get('baseUrl');",
+              "var name = 'harness-fork-pricing-rows-' + Date.now() + '-' + Math.floor(Math.random() * 1e9);",
+              "pm.collectionVariables.set('fprBudgetVk', 'missing');",
+              "var body = {",
+              "  name: name,",
+              "  provider_configs: [",
+              "    { provider: 'gemini', allowed_models: ['*'], key_ids: ['*'], weight: 1 },",
+              "    { provider: 'byteplus', allowed_models: ['*'], key_ids: ['*'], weight: 1 }",
+              "  ],",
+              "  budgets: [{ max_limit: 100, reset_duration: '1h' }]",
+              "};",
+              "pm.sendRequest({ url: BASE + '/api/governance/virtual-keys', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, function (err, res) {",
+              "  pm.test('fork pricing rows setup: created the budget key', function () {",
+              "    pm.expect(err, String(err)).to.equal(null);",
+              "    pm.expect(res.code, res.text()).to.eql(200);",
+              "  });",
+              "  var vk = res.json().virtual_key;",
+              "  pm.collectionVariables.set('fprBudgetVk', (vk.value && typeof vk.value === 'object') ? vk.value.value : vk.value);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}",
+              "pm.test('fork pricing rows: an Omni video create under a dollar budget is admitted and reaches the vendor', function () {",
+              "  pm.expect(pm.response.code, pm.response.text()).to.equal(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.id, pm.response.text()).to.be.a('string').and.not.empty;",
+              "  pm.expect(j.object, pm.response.text()).to.equal('video');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "665.2 byteplus/jimeng-video-seedance-2.5-flash POST /v1/videos under a dollar budget is admitted, the Jimeng proxy's name for Seedance 2.5 Flash (fork pricing rows)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-vk",
+            "value": "{{fprBudgetVk}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"model\": \"byteplus/jimeng-video-seedance-2.5-flash\", \"prompt\": \"a paper boat on a pond\", \"seconds\": \"5\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}",
+              "pm.test('fork pricing rows: a Seedance 2.5 Flash create on the proxy name under a dollar budget is admitted', function () {",
+              "  pm.expect(pm.response.code, pm.response.text()).to.equal(200);",
+              "  pm.expect(pm.response.json().id, pm.response.text()).to.be.a('string').and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "665.3 byteplus/dreamina-seedance-2-5-flash-261115 POST /v1/videos under a dollar budget is admitted, Seedance 2.5 Flash's official id (fork pricing rows)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-vk",
+            "value": "{{fprBudgetVk}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"model\": \"byteplus/dreamina-seedance-2-5-flash-261115\", \"prompt\": \"a paper boat on a pond\", \"seconds\": \"5\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}",
+              "pm.test('fork pricing rows: a Seedance 2.5 Flash create on its official id under a dollar budget is admitted', function () {",
+              "  pm.expect(pm.response.code, pm.response.text()).to.equal(200);",
+              "  pm.expect(pm.response.json().id, pm.response.text()).to.be.a('string').and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "665.4 [EXPECT-403] byteplus/dreamina-seedance-9-9-flash-990101 POST /v1/videos under the same budget is refused before the call: a model no row prices (fork pricing rows)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-vk",
+            "value": "{{fprBudgetVk}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"model\": \"byteplus/dreamina-seedance-9-9-flash-990101\", \"prompt\": \"a paper boat on a pond\", \"seconds\": \"5\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}",
+              "pm.test('fork pricing rows: a Seedance id no row prices is still refused 403 policy_model_blocked (model_unpriced)', function () {",
+              "  pm.expect(pm.response.code, pm.response.text()).to.equal(403);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields && j.extra_fields.error_type, pm.response.text()).to.equal('policy_model_blocked');",
+              "  pm.expect(j.type, pm.response.text()).to.equal('model_unpriced');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

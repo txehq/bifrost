@@ -791,7 +791,7 @@ func (s *Store) calculateBaseCost(result *schemas.BifrostResponse, scopes Lookup
 	// that reports nothing still owes one query. Vertex returns no usage on rerank at all, and
 	// treating that as free would silently under-report every one of its calls.
 	if requestType != schemas.RerankRequest &&
-		input.usage == nil && input.audioSeconds == nil && input.audioTokenDetails == nil && input.imageUsage == nil && input.videoSeconds == nil && input.videoOutputTokens == nil && input.videoCount == 0 && input.videoInputImages == 0 && input.audioTextInputChars == 0 && input.ocrProcessedPages == nil && input.containerIdentifierString == "" && input.embeddingVideoSeconds == 0 {
+		input.usage == nil && input.audioSeconds == nil && input.audioTokenDetails == nil && input.imageUsage == nil && input.videoSeconds == nil && input.videoOutputTokens == nil && input.videoInputTokens == nil && input.videoCount == 0 && input.videoInputImages == 0 && input.audioTextInputChars == 0 && input.ocrProcessedPages == nil && input.containerIdentifierString == "" && input.embeddingVideoSeconds == 0 {
 		return nil
 	}
 
@@ -936,7 +936,7 @@ func (s *Store) computeCostFromInput(input costInput, routingInfo schemas.Routin
 		// The response carries neither the mode nor the video input either; it carries the
 		// output video tokens and the input video seconds the vendor billed (TXE-7357).
 		cost = computeVideoCost(pricing, input.usage, input.videoSeconds, input.videoSize, input.videoCount, VideoPricedWithAudio(routingInfo.Provider, nil),
-			videoJob{videoInput: input.videoInputSeconds, outputTokens: input.videoOutputTokens, inputImages: input.videoInputImages,
+			videoJob{videoInput: input.videoInputSeconds, outputTokens: input.videoOutputTokens, inputTokens: input.videoInputTokens, inputImages: input.videoInputImages,
 				inputVideoRateExempt: !videoInputRateApplies(requestType, routingInfo.Provider)}, input.tier)
 	case schemas.OCRRequest:
 		cost = computeOCRCost(pricing, input.ocrProcessedPages, input.ocrIsAnnotated)
@@ -1146,6 +1146,10 @@ func extractCostInput(result *schemas.BifrostResponse) costInput {
 			if video.Usage.OutputTokens != nil && *video.Usage.OutputTokens > 0 {
 				tokens := *video.Usage.OutputTokens
 				input.videoOutputTokens = &tokens
+			}
+			if video.Usage.InputTokens != nil && *video.Usage.InputTokens > 0 {
+				tokens := *video.Usage.InputTokens
+				input.videoInputTokens = &tokens
 			}
 			input.videoInputSeconds = video.Usage.InputSeconds != nil && *video.Usage.InputSeconds > 0
 			if video.Usage.InputImages != nil && *video.Usage.InputImages > 0 {
@@ -2147,12 +2151,8 @@ func computeImageInputCost(pricing *configstoreTables.TableModelPricing, imageUs
 		return float64(pixels*imageUsage.NumInputImages) * *pricing.InputCostPerPixel
 	}
 
-	// Fall back to per-image count pricing
-	if pricing.InputCostPerImage != nil && imageUsage.NumInputImages > 0 {
-		return float64(imageUsage.NumInputImages) * *pricing.InputCostPerImage
-	}
-
-	return 0
+	// Fall back to per-image count pricing, after the row's free input images
+	return inputImageCost(pricing, imageUsage.NumInputImages)
 }
 
 // computeImageOutputCost calculates output cost: tokens first, then per-pixel, then per-image count fallback.
@@ -2535,6 +2535,7 @@ type videoJob struct {
 	mode         string // Kling's generation mode: "pro", or "standard" ("std")
 	videoInput   bool   // the job took a video as input
 	outputTokens *int   // output video tokens the vendor reported
+	inputTokens  *int   // input tokens the vendor reported, all modalities (Gemini Omni; fork, TXE-9111)
 	// inputVideoRateExempt is true for a generation on a provider whose vendor takes no video
 	// input (videoInputRateApplies): it owes no input_cost_per_video_per_second (fork, TXE-7351).
 	// The zero value charges the rate.
@@ -2551,7 +2552,10 @@ type videoJob struct {
 // The per-second input fallback (input_cost_per_video_per_second) is charged on videoSeconds
 // unless job.inputVideoRateExempt (fork, TXE-7351).
 //
-// A job priced by prompt tokens has its input images in those tokens. Any other job also pays
+// Input, most specific first: the prompt tokens of the usage; the input tokens the vendor
+// reported on the job, on a row with an input token rate (Gemini Omni counts its text, image and
+// video inputs in tokens; fork, TXE-9111); otherwise the per-second input-video rate and the
+// input images. A job priced by tokens has its input images in those tokens. Any other job pays
 // input_cost_per_image for each input image beyond the row's free_input_images (fork, TXE-7409):
 // MiniMax-H3 charges 0.04 per image beyond the first five.
 //
@@ -2563,17 +2567,19 @@ type videoJob struct {
 func computeVideoCost(pricing *configstoreTables.TableModelPricing, usage *schemas.BifrostLLMUsage, videoSeconds *int, videoSize string, videoCount int, audio bool, job videoJob, tier serviceTier) *schemas.BifrostCost {
 	tierTokens := inputTierTokens(usage)
 
-	// Input: text prompt tokens first, then the per-second input-video fallback.
 	inputCost := 0.0
-	if usage != nil && usage.PromptTokens > 0 {
+	switch {
+	case usage != nil && usage.PromptTokens > 0:
 		inputCost = float64(usage.PromptTokens) * tieredInputRate(pricing, tierTokens, tier)
-	} else {
+	case job.inputTokens != nil && *job.inputTokens > 0 && tieredInputRate(pricing, *job.inputTokens, tier) > 0:
+		inputCost = float64(*job.inputTokens) * tieredInputRate(pricing, *job.inputTokens, tier)
+	default:
 		if !job.inputVideoRateExempt && videoSeconds != nil && *videoSeconds > 0 {
 			if rate := tieredVideoInputPerSecondRate(pricing, tierTokens); rate > 0 {
 				inputCost = float64(*videoSeconds) * rate
 			}
 		}
-		inputCost += videoInputImageCost(pricing, job.inputImages)
+		inputCost += inputImageCost(pricing, job.inputImages)
 	}
 
 	// Output: video tokens, then completion tokens, then a clip price or the per-second rate.
@@ -2602,10 +2608,11 @@ func computeVideoCost(pricing *configstoreTables.TableModelPricing, usage *schem
 	return newInputOutputCost(inputCost, outputCost)
 }
 
-// videoInputImageCost is the charge for a video job's input images: input_cost_per_image for each
-// image beyond free_input_images (fork, TXE-7409). A row with no free allowance charges every image;
-// a row with no image rate charges none.
-func videoInputImageCost(pricing *configstoreTables.TableModelPricing, images int) float64 {
+// inputImageCost is the charge for the input images of a video job (fork, TXE-7409) or an image
+// request priced per input image (fork, TXE-9111: Seedream 5.0 Pro's first reference image is
+// free): input_cost_per_image for each image beyond free_input_images. A row with no free
+// allowance charges every image; a row with no image rate charges none.
+func inputImageCost(pricing *configstoreTables.TableModelPricing, images int) float64 {
 	if images <= 0 || pricing.InputCostPerImage == nil || *pricing.InputCostPerImage <= 0 {
 		return 0
 	}

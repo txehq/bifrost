@@ -495,7 +495,15 @@ func (s *Store) rebuildDatasheetViewUnsafe() {
 	providerModels := make(map[schemas.ModelProvider]map[string]struct{})
 	deprecatedModels := make(map[schemas.ModelProvider]map[string]struct{})
 
-	for _, pricing := range s.pricingData {
+	for key, pricing := range s.pricingData {
+		if pricing.BaseModel != "" {
+			s.baseModelIndex[pricing.Model] = pricing.BaseModel
+		}
+		// A name only a proxy serves prices requests but is not offered as a model of the
+		// provider it is filed under (forkRow.proxyName).
+		if _, proxyName := proxyNameRows[key]; proxyName {
+			continue
+		}
 		normalized := schemas.ModelProvider(normalizeProvider(pricing.Provider))
 		if normalized == "together_ai" {
 			normalized = "together"
@@ -509,10 +517,6 @@ func (s *Store) rebuildDatasheetViewUnsafe() {
 				deprecatedModels[normalized] = make(map[string]struct{})
 			}
 			deprecatedModels[normalized][pricing.Model] = struct{}{}
-		}
-
-		if pricing.BaseModel != "" {
-			s.baseModelIndex[pricing.Model] = pricing.BaseModel
 		}
 	}
 
