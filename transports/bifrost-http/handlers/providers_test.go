@@ -1838,7 +1838,7 @@ func TestListBaseModels_IncludesDeprecatedPricingRows(t *testing.T) {
 
 	ctx := &fasthttp.RequestCtx{}
 	ctx.Request.Header.SetMethod("GET")
-	ctx.Request.SetRequestURI("/api/models/base?limit=10")
+	ctx.Request.SetRequestURI("/api/models/base?limit=100")
 
 	h.listBaseModels(ctx)
 
@@ -1851,7 +1851,7 @@ func TestListBaseModels_IncludesDeprecatedPricingRows(t *testing.T) {
 		t.Fatalf("failed to unmarshal response: %v", err)
 	}
 	// The fork's own pricing rows (datasheet forkRows) join every datasheet, so the list holds
-	// their base models too.
+	// their base models too; one page holds them all.
 	if resp.Total != len(resp.Models) || !slices.Contains(resp.Models, "current-base") || !slices.Contains(resp.Models, "deprecated-base") {
 		t.Fatalf("expected both base models, got %#v", resp)
 	}
