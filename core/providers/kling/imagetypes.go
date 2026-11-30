@@ -19,12 +19,6 @@ func (r *KlingImageRequest) GetExtraParams() map[string]interface{} {
 	return nil
 }
 
-// Kling Image 4.0 contents item types.
-const (
-	klingContentReferImage = "refer_image"
-	klingContentElement    = "element"
-)
-
 // KlingImageContent is one item of contents[]: the prompt, a reference image (URL or Base64) or an
 // element of the element library. ID is the name the prompt refers to the input by (@id).
 type KlingImageContent struct {
