@@ -1140,10 +1140,8 @@ func extractCostInput(result *schemas.BifrostResponse) costInput {
 		}
 		// Dimensions are kept even when a provider cost is present, so catalog pricing still
 		// works when that provider's reported cost is ignored.
-		if video.Seconds != nil {
-			if seconds, ok := VideoSeconds(*video.Seconds); ok {
-				input.videoSeconds = &seconds
-			}
+		if seconds, ok := VideoPricedSeconds(video); ok {
+			input.videoSeconds = &seconds
 		}
 		// Size and clip count drive the output rate and its multiplier. A clip count alone
 		// passes the no-usage guard (TXE-7357): a model priced per clip needs no seconds,
