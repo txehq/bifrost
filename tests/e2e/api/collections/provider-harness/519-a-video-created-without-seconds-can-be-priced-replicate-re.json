@@ -580,7 +580,7 @@
               "pm.test('settled at 5 seconds: 5.1 rounded, where an integer-only read dropped the fraction and fell back to the 10 requested', function () {",
               "  pm.expect(row.video_debug.accounting.seconds, JSON.stringify(row.video_debug)).to.equal(5);",
               "});",
-              "pm.test('priced at 5 s x $0.084, Kling 3.0 silent at its 720p default (the built-in Kling price, TXE-9110)', function () {",
+              "pm.test('priced at 5 s x $0.084, Kling 3.0 silent at its 720p default (the Kling pricing row, TXE-9110)', function () {",
               "  pm.expect(row.cost, JSON.stringify(row).slice(0, 1500)).to.be.closeTo(0.42, 1e-9);",
               "});"
             ]

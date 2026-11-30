@@ -87,6 +87,51 @@ var forkRows = []forkRow{
 		proxyName: true,
 		evidence:  "TXE-9111. The Jimeng proxy's name for Seedream 5.0 Lite (seedream-5-0-lite-260128). ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing.md, read 2026-11-30: $0.035 an image, input images free.",
 	},
+	klingVideoRow("kling-4.0", Options{
+		OutputCostPerVideoPerSecond720p: schemas.Ptr(0.157), OutputCostPerVideoPerSecond1080p: schemas.Ptr(0.235), OutputCostPerVideoPerSecond4k: schemas.Ptr(0.549),
+		OutputCostPerVideoPerSecond720pVideoIn: schemas.Ptr(0.094), OutputCostPerVideoPerSecond1080pVideoIn: schemas.Ptr(0.141), OutputCostPerVideoPerSecond4kVideoIn: schemas.Ptr(0.329),
+		OutputCostPerVideoPerSecond1080pHDR: schemas.Ptr(0.047), OutputCostPerVideoPerSecond4kHDR: schemas.Ptr(0.078),
+		InputVideoMinimumBilledSecondsPerOutputSecond: schemas.Ptr(1.0),
+	}, "Kling 4.0: $0.157/$0.235/$0.549 a second at 720p/1080p/4K; with an input video $0.094/$0.141/$0.329 a second for the output × 2 when the input is no longer than the output, else for input + output; HDR $0.047/$0.078 more a second of output at 1080p/4K."),
+	klingVideoRow("kling-4.0-flash", Options{
+		OutputCostPerVideoPerSecond720p: schemas.Ptr(0.094), OutputCostPerVideoPerSecond720pVideoIn: schemas.Ptr(0.063),
+		InputVideoMinimumBilledSecondsPerOutputSecond: schemas.Ptr(1.0),
+	}, "Kling 4.0 Flash: 720p only, $0.094 a second; with an input video $0.063 a second billed as Kling 4.0's."),
+	klingVideoRow("kling-3.0-turbo", Options{
+		OutputCostPerVideoPerSecond720p: schemas.Ptr(0.112), OutputCostPerVideoPerSecond1080p: schemas.Ptr(0.14),
+	}, "Kling 3.0 Turbo: with native audio, its only price, $0.112/$0.14 a second at 720p/1080p."),
+	klingVideoRow("kling-3.0", Options{
+		OutputCostPerVideoPerSecond720p: schemas.Ptr(0.084), OutputCostPerVideoPerSecond1080p: schemas.Ptr(0.112), OutputCostPerVideoPerSecond4k: schemas.Ptr(0.42),
+		OutputCostPerVideoPerSecond720pAudio: schemas.Ptr(0.126), OutputCostPerVideoPerSecond1080pAudio: schemas.Ptr(0.168), OutputCostPerVideoPerSecond4kAudio: schemas.Ptr(0.42),
+	}, "Kling 3.0: $0.084/$0.112/$0.42 a second at 720p/1080p/4K without native audio, $0.126/$0.168/$0.42 with."),
+	klingVideoRow("kling-3.0-omni", Options{
+		OutputCostPerVideoPerSecond720p: schemas.Ptr(0.084), OutputCostPerVideoPerSecond1080p: schemas.Ptr(0.112), OutputCostPerVideoPerSecond4k: schemas.Ptr(0.42),
+		OutputCostPerVideoPerSecond720pAudio: schemas.Ptr(0.112), OutputCostPerVideoPerSecond1080pAudio: schemas.Ptr(0.14), OutputCostPerVideoPerSecond4kAudio: schemas.Ptr(0.42),
+		OutputCostPerVideoPerSecond720pVideoIn: schemas.Ptr(0.126), OutputCostPerVideoPerSecond1080pVideoIn: schemas.Ptr(0.168), OutputCostPerVideoPerSecond4kVideoIn: schemas.Ptr(0.42),
+	}, "Kling 3.0 Omni: no reference video and no native audio $0.084/$0.112/$0.42 a second at 720p/1080p/4K, with native audio $0.112/$0.14/$0.42, with a reference video (no native audio) $0.126/$0.168/$0.42."),
+	klingVideoRow("kling-o1", Options{
+		OutputCostPerVideoPerSecond720p: schemas.Ptr(0.084), OutputCostPerVideoPerSecond1080p: schemas.Ptr(0.112),
+		OutputCostPerVideoPerSecond720pVideoIn: schemas.Ptr(0.126), OutputCostPerVideoPerSecond1080pVideoIn: schemas.Ptr(0.168),
+	}, "Kling O1: $0.084/$0.112 a second at 720p/1080p, with a reference video $0.126/$0.168."),
+	klingVideoRow("kling-2.6", Options{
+		OutputCostPerVideoPerSecond720p: schemas.Ptr(0.042), OutputCostPerVideoPerSecond1080p: schemas.Ptr(0.07),
+		OutputCostPerVideoPerSecond1080pAudio: schemas.Ptr(0.14), OutputCostPerVideoPerSecond1080pAudioVoice: schemas.Ptr(0.168),
+	}, "Kling 2.6: $0.042/$0.07 a second at 720p/1080p without native audio; native audio is 1080p only, $0.14 a second, $0.168 with a voice reference."),
+	klingVideoRow("kling-2.5-turbo", Options{
+		OutputCostPerVideoPerSecond720p: schemas.Ptr(0.042), OutputCostPerVideoPerSecond1080p: schemas.Ptr(0.07),
+	}, "Kling 2.5 Turbo: $0.042/$0.07 a second at 720p/1080p."),
+}
+
+// klingVideoRow is the row of one Kling video model on the kling provider (fork, TXE-9110), at the
+// retail dollars of Kling's pricing page in the Balance view. Kling's task object reports no size: a
+// job that names no resolution is banded at the model's default tier (schemas.DefaultVideoResolution).
+func klingVideoRow(model string, options Options, prices string) forkRow {
+	return forkRow{
+		model: model,
+		entry: Entry{BaseModel: model, Provider: string(schemas.Kling), Mode: "video_generation", Options: options},
+		evidence: "TXE-9110. kling.ai/document-api/pricing/base/video (Balance view), read 2026-11-30 (research TXE-9104 §4.3): " + prices +
+			" The upstream datasheet has no row on the kling provider (research §3.3 item 9).",
+	}
 }
 
 // proxyNameRows is the row key (makeKey) of every fork row a proxy alone serves, which

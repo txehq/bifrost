@@ -845,7 +845,6 @@ type customPricingEntry struct {
 type customPricingData struct {
 	exact    map[string][]customPricingEntry
 	wildcard []customPricingEntry
-	builtin  *customPricingData // the built-in overrides, consulted when none of these matches
 }
 
 // --- private helpers (shared across pricing/*.go files) ---

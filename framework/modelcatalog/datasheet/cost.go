@@ -935,7 +935,15 @@ func (s *Store) computeCostFromInput(input costInput, routingInfo schemas.Routin
 		// dimensions instead (CalculateVideoCostDetails).
 		// The response carries neither the mode nor the video input either; it carries the
 		// output video tokens and the input video seconds the vendor billed (TXE-7357).
-		cost = computeVideoCost(pricing, input.usage, input.videoSeconds, input.videoSize, input.videoCount, VideoPricedWithAudio(routingInfo.Provider, nil),
+		// A response that reports no size is banded at the model's default tier where Bifrost
+		// knows one (Kling, fork, TXE-9110), as settlement bands a job that named none.
+		videoSize := input.videoSize
+		if videoSize == "" {
+			if tier, ok := schemas.DefaultVideoResolution(routingInfo.Provider, routingInfo.Model); ok {
+				videoSize = tier
+			}
+		}
+		cost = computeVideoCost(pricing, input.usage, input.videoSeconds, videoSize, input.videoCount, VideoPricedWithAudio(routingInfo.Provider, nil),
 			videoJob{videoInput: input.videoInputSeconds > 0, inputSeconds: input.videoInputSeconds, outputTokens: input.videoOutputTokens, inputTokens: input.videoInputTokens, inputImages: input.videoInputImages,
 				inputVideoRateExempt: !videoInputRateApplies(requestType, routingInfo.Provider)}, input.tier)
 	case schemas.OCRRequest:
