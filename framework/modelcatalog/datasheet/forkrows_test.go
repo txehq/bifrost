@@ -38,6 +38,7 @@ var (
 	video      = []schemas.RequestType{schemas.VideoGenerationRequest}
 	imageGen   = []schemas.RequestType{schemas.ImageGenerationRequest}
 	imageEdits = []schemas.RequestType{schemas.ImageGenerationRequest, schemas.ImageEditRequest}
+	imageTasks = []schemas.RequestType{schemas.ImageGenerationTaskRequest, schemas.ImageEditTaskRequest}
 )
 
 const (
@@ -45,7 +46,8 @@ const (
 	geminiPricing   = "aistudio.google.com/docs/pricing, read 2026-11-30 (research TXE-9104 §4.2)"
 	openaiPricing   = "developers.openai.com/api/docs/pricing, read 2026-11-30 (research TXE-9104 §4.1)"
 	vertexPricing   = "cloud.google.com/vertex-ai/generative-ai/pricing (model-garden/pricing, Veo), read 2026-11-30 (research TXE-9104 §4.2); video with audio"
-	klingPricing    = "kling.ai/document-api/pricing/base/video, Balance view, read 2026-11-30 (research TXE-9104 §4.3)"
+	klingPricing      = "kling.ai/document-api/pricing/base/video, Balance view, read 2026-11-30 (research TXE-9104 §4.3)"
+	klingImagePricing = "kling.ai/document-api/pricing/base/image, Balance view, read 2026-11-30 (research TXE-9104 §4.3)"
 )
 
 // gptImagePrices are gpt-image-2.6's and 2.5's per-token prices, the same for sunburst and flare.
@@ -58,8 +60,19 @@ var gptImagePrices = map[string]float64{
 }
 
 // fliqModels is every model fliq sells or will sell on Google, OpenAI, Vertex, BytePlus and the
-// Jimeng proxy (TXE-9111), and Kling's video models (TXE-9110). Kling's images are TXE-9122's.
+// Jimeng proxy (TXE-9111), Kling's video models (TXE-9110) and Kling's image models (TXE-9122).
 var fliqModels = []fliqModel{
+	{schemas.Kling, "kling-image-4.0", imageTasks, map[string]float64{
+		"input_cost_per_image": 0.003, "output_cost_per_image_2K": 0.063, "output_cost_per_image_4K": 0.094, "output_cost_per_image_8K": 0.157,
+	}, klingImagePricing},
+	{schemas.Kling, "kling-image-v3", imageTasks, map[string]float64{"output_cost_per_image": 0.028}, klingImagePricing},
+	{schemas.Kling, "kling-image-v3-omni", imageTasks, map[string]float64{
+		"output_cost_per_image_1K": 0.028, "output_cost_per_image_2K": 0.028, "output_cost_per_image_4K": 0.056,
+	}, klingImagePricing},
+	{schemas.Kling, "kling-image-o1", imageTasks, map[string]float64{"output_cost_per_image": 0.028}, klingImagePricing},
+	{schemas.Kling, "kling-image-v2-1", imageTasks, map[string]float64{
+		"output_cost_per_image": 0.014, "output_cost_per_image_with_input_images": 0.028,
+	}, klingImagePricing},
 	{schemas.BytePlus, "dreamina-seedance-2-5-260628", video, map[string]float64{"output_cost_per_video_token": 1.07e-05}, byteplusPricing},
 	{schemas.BytePlus, "dreamina-seedance-2-5-flash-261115", video, map[string]float64{"output_cost_per_video_token": 7e-06}, byteplusPricing},
 	{schemas.BytePlus, "jimeng-video-seedance-2.5-flash", video, map[string]float64{"output_cost_per_video_token": 7e-06}, byteplusPricing},
@@ -137,6 +150,13 @@ func fliqAnswer(m fliqModel, requestType schemas.RequestType) *schemas.BifrostRe
 		return &schemas.BifrostResponse{VideoGenerationResponse: &schemas.BifrostVideoGenerationResponse{
 			Status: schemas.VideoStatusCompleted, Usage: &schemas.VideoUsage{OutputTokens: schemas.Ptr(108900), InputTokens: schemas.Ptr(1210)},
 			Videos: []schemas.VideoOutput{{ContentType: "video/mp4"}}, ExtraFields: extra,
+		}}
+	case requestType == schemas.ImageGenerationTaskRequest || requestType == schemas.ImageEditTaskRequest:
+		// Kling's image task create: billed for the image it asks for, at the 2K tier every Kling
+		// image model offers; Kling reports nothing at submission.
+		return &schemas.BifrostResponse{ImageTaskResponse: &schemas.BifrostImageTaskResponse{
+			Status: schemas.VideoStatusQueued, Data: []schemas.TaskArtifact{}, BilledImages: 1,
+			BilledParameters: &schemas.ImageGenerationResponseParameters{Resolution: "2K"}, ExtraFields: extra,
 		}}
 	case m.provider == "jimeng":
 		return &schemas.BifrostResponse{ImageGenerationResponse: &schemas.BifrostImageGenerationResponse{

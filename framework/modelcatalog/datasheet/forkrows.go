@@ -120,6 +120,50 @@ var forkRows = []forkRow{
 	klingVideoRow("kling-2.5-turbo", Options{
 		OutputCostPerVideoPerSecond720p: schemas.Ptr(0.042), OutputCostPerVideoPerSecond1080p: schemas.Ptr(0.07),
 	}, "Kling 2.5 Turbo: $0.042/$0.07 a second at 720p/1080p."),
+	// Kling's image models, under the caller names the kling provider serves on the image task
+	// routes (TXE-9122, research TXE-9104 §6.3). An image task create is priced in image_generation
+	// mode, and an edit task create falls back to it. Upstream has no row under kling.
+	{
+		model: "kling-image-4.0",
+		entry: Entry{BaseModel: "kling-image-4.0", Provider: "kling", Mode: "image_generation", Options: Options{
+			InputCostPerImage:    schemas.Ptr(0.003),
+			OutputCostPerImage2K: schemas.Ptr(0.063),
+			OutputCostPerImage4K: schemas.Ptr(0.094),
+			OutputCostPerImage8K: schemas.Ptr(0.157),
+		}},
+		evidence: "TXE-9122. kling.ai/document-api/pricing/base/image, Balance view, read 2026-11-30: Kling Image 4.0, single images and series alike, $0.063 an image at 2K, $0.094 at 4K, $0.157 at 8K, and $0.003 for each reference image or element.",
+	},
+	{
+		model: "kling-image-v3",
+		entry: Entry{BaseModel: "kling-image-v3", Provider: "kling", Mode: "image_generation", Options: Options{
+			OutputCostPerImage: schemas.Ptr(0.028),
+		}},
+		evidence: "TXE-9122. kling.ai/document-api/pricing/base/image, Balance view, read 2026-11-30: Kling Image 3.0, text-to-image and image-to-image, $0.028 an image at 1K and 2K.",
+	},
+	{
+		model: "kling-image-v3-omni",
+		entry: Entry{BaseModel: "kling-image-v3-omni", Provider: "kling", Mode: "image_generation", Options: Options{
+			OutputCostPerImage1K: schemas.Ptr(0.028),
+			OutputCostPerImage2K: schemas.Ptr(0.028),
+			OutputCostPerImage4K: schemas.Ptr(0.056),
+		}},
+		evidence: "TXE-9122. kling.ai/document-api/pricing/base/image, Balance view, read 2026-11-30: Kling Image 3.0 Omni $0.028 an image at 1K and 2K, $0.056 at 4K.",
+	},
+	{
+		model: "kling-image-o1",
+		entry: Entry{BaseModel: "kling-image-o1", Provider: "kling", Mode: "image_generation", Options: Options{
+			OutputCostPerImage: schemas.Ptr(0.028),
+		}},
+		evidence: "TXE-9122. kling.ai/document-api/pricing/base/image, Balance view, read 2026-11-30: Kling Image O1, text-to-image and image-to-image, $0.028 an image at 1K and 2K.",
+	},
+	{
+		model: "kling-image-v2-1",
+		entry: Entry{BaseModel: "kling-image-v2-1", Provider: "kling", Mode: "image_generation", Options: Options{
+			OutputCostPerImage:                schemas.Ptr(0.014),
+			OutputCostPerImageWithInputImages: schemas.Ptr(0.028),
+		}},
+		evidence: "TXE-9122. kling.ai/document-api/pricing/base/image, Balance view, read 2026-11-30: Kling Image 2.1 text-to-image $0.014 an image, image-to-image $0.028 an image, at 1K and 2K.",
+	},
 }
 
 // klingVideoRow is the row of one Kling video model on the kling provider (fork, TXE-9110), at the
