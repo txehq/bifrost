@@ -42,10 +42,10 @@ var (
 )
 
 const (
-	byteplusPricing = "ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing.md, read 2026-11-30"
-	geminiPricing   = "aistudio.google.com/docs/pricing, read 2026-11-30 (research TXE-9104 §4.2)"
-	openaiPricing   = "developers.openai.com/api/docs/pricing, read 2026-11-30 (research TXE-9104 §4.1)"
-	vertexPricing   = "cloud.google.com/vertex-ai/generative-ai/pricing (model-garden/pricing, Veo), read 2026-11-30 (research TXE-9104 §4.2); video with audio"
+	byteplusPricing   = "ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing.md, read 2026-11-30"
+	geminiPricing     = "aistudio.google.com/docs/pricing, read 2026-11-30 (research TXE-9104 §4.2)"
+	openaiPricing     = "developers.openai.com/api/docs/pricing, read 2026-11-30 (research TXE-9104 §4.1)"
+	vertexPricing     = "cloud.google.com/vertex-ai/generative-ai/pricing (model-garden/pricing, Veo), read 2026-11-30 (research TXE-9104 §4.2); video with audio"
 	klingPricing      = "kling.ai/document-api/pricing/base/video, Balance view, read 2026-11-30 (research TXE-9104 §4.3)"
 	klingImagePricing = "kling.ai/document-api/pricing/base/image, Balance view, read 2026-11-30 (research TXE-9104 §4.3)"
 )

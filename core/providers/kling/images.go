@@ -348,7 +348,7 @@ func (in *klingImageTaskInput) readExtraParams(extra map[string]any, typedResolu
 			}
 			in.seriesAmount = amount
 		case klingExtraElementIDs:
-			ids, ok := klingStringList(value)
+			ids, ok := klingElementIDList(value)
 			if !ok {
 				return refuseKling(name, "kling: element_ids must be a list of element ids, each a non-empty string")
 			}
@@ -404,8 +404,8 @@ func klingNumber(value any) (float64, bool) {
 	return number, true
 }
 
-// klingStringList reads a JSON array of non-empty strings.
-func klingStringList(value any) ([]string, bool) {
+// klingElementIDList reads the element_ids extra param: a JSON array of non-empty strings.
+func klingElementIDList(value any) ([]string, bool) {
 	items, ok := value.([]any)
 	if !ok {
 		if list, isList := value.([]string); isList {
