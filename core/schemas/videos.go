@@ -458,14 +458,15 @@ func NewVideoPromptRequiredError() *BifrostError {
 type VideoUsage struct {
 	Cost *BifrostCost `json:"cost,omitempty"`
 
-	OutputTokens       *int               `json:"output_tokens,omitempty"`        // tokens the vendor bills the output by (Seedance completion_tokens)
-	InputTokens        *int               `json:"input_tokens,omitempty"`         // input tokens the vendor reported, summed over modalities
-	InputTokensDetails *VideoTokenDetails `json:"input_tokens_details,omitempty"` // the input tokens by modality
-	OutputSeconds      *float64           `json:"output_seconds,omitempty"`       // seconds of output the vendor billed
-	InputSeconds       *float64           `json:"input_seconds,omitempty"`        // seconds of input media the vendor billed
-	InputImages        *int               `json:"input_images,omitempty"`         // input images the vendor billed
-	ComputeSeconds     *float64           `json:"compute_seconds,omitempty"`      // run time a hosting platform bills by (Replicate metrics.predict_time)
-	VendorCost         *VendorCost        `json:"vendor_cost,omitempty"`          // money or credits the vendor reported
+	OutputTokens        *int               `json:"output_tokens,omitempty"`         // tokens the vendor bills the output by (Seedance completion_tokens)
+	InputTokens         *int               `json:"input_tokens,omitempty"`          // input tokens the vendor reported, summed over modalities
+	InputTokensDetails  *VideoTokenDetails `json:"input_tokens_details,omitempty"`  // the input tokens by modality
+	OutputSeconds       *float64           `json:"output_seconds,omitempty"`        // seconds of output the vendor billed
+	OutputBilledSeconds *float64           `json:"output_billed_seconds,omitempty"` // output seconds the vendor bills by when it reports them apart from output_seconds (Kling 4.0 usage.output_duration)
+	InputSeconds        *float64           `json:"input_seconds,omitempty"`         // seconds of input media the vendor billed
+	InputImages         *int               `json:"input_images,omitempty"`          // input images the vendor billed
+	ComputeSeconds      *float64           `json:"compute_seconds,omitempty"`       // run time a hosting platform bills by (Replicate metrics.predict_time)
+	VendorCost          *VendorCost        `json:"vendor_cost,omitempty"`           // money or credits the vendor reported
 }
 
 // VideoTokenDetails is a video task's tokens by modality, as the vendor reported them. A nil

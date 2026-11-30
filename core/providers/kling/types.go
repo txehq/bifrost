@@ -22,17 +22,26 @@ func (r *KlingVideoRequest) GetExtraParams() map[string]interface{} {
 
 // Kling contents item types this provider writes.
 const (
-	klingContentPrompt     = "prompt"
-	klingContentFirstFrame = "first_frame"
-	klingContentLastFrame  = "last_frame"
+	klingContentPrompt       = "prompt"
+	klingContentFirstFrame   = "first_frame"
+	klingContentMiddleFrame  = "middle_frame"
+	klingContentLastFrame    = "last_frame"
+	klingContentReferImage   = "refer_image"
+	klingContentFeatureVideo = "feature_video"
+	klingContentBaseVideo    = "base_video"
+	klingContentElement      = "element"
+	klingContentVoice        = "voice"
 )
 
-// KlingContent is one item of contents[]: the prompt, or a frame image given as a URL or as
-// Base64.
+// KlingContent is one item of contents[]: the prompt; an image (URL or Base64) or a video (URL);
+// or an element or a voice by its Kling id. ID is the name a prompt cites the item by (@id).
 type KlingContent struct {
-	Type string `json:"type"`
-	Text string `json:"text,omitempty"`
-	URL  string `json:"url,omitempty"`
+	Type      string `json:"type"`
+	Text      string `json:"text,omitempty"`
+	URL       string `json:"url,omitempty"`
+	ElementID string `json:"element_id,omitempty"`
+	VoiceID   string `json:"voice_id,omitempty"`
+	ID        string `json:"id,omitempty"`
 }
 
 // KlingOptions are the general options of a create call.
@@ -106,7 +115,15 @@ type KlingTask struct {
 	UpdateTime int64          `json:"update_time"`
 	ExternalID string         `json:"external_id"`
 	Outputs    []KlingOutput  `json:"outputs"`
+	Usage      *KlingUsage    `json:"usage"`
 	Billing    []KlingBilling `json:"billing"`
+}
+
+// KlingUsage is the durations a Kling 4.0 or 4.0 Flash task is billed by, returned once the task
+// ends. Both are decimal strings of seconds.
+type KlingUsage struct {
+	InputDuration  string `json:"input_duration"`  // the input videos, after Kling's normalization
+	OutputDuration string `json:"output_duration"` // the target duration, billed
 }
 
 // klingOutputVideo is the outputs[].type of a generated video.
