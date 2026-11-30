@@ -244,7 +244,11 @@ func klingImageGenerationInput(request *schemas.BifrostImageGenerationRequest) (
 			in.aspectRatio = strings.TrimSpace(*p.AspectRatio)
 		}
 		for _, image := range p.InputImages {
-			in.images = append(in.images, klingImageInput(image))
+			converted := klingImageInput(image)
+			if converted == "" {
+				return nil, refuseKling("input_images", "kling: each input image must be an image URL or Base64; an empty one cannot be sent")
+			}
+			in.images = append(in.images, converted)
 		}
 		if p.SceneImage != nil {
 			if in.sceneImage = klingImageInput(*p.SceneImage); in.sceneImage == "" {
@@ -283,8 +287,10 @@ func klingImageEditInput(request *schemas.BifrostImageEditRequest) (*klingImageT
 			switch {
 			case len(image.Image) > 0:
 				in.images = append(in.images, base64.StdEncoding.EncodeToString(image.Image))
-			case strings.TrimSpace(image.URL) != "":
+			case klingImageInput(image.URL) != "":
 				in.images = append(in.images, klingImageInput(image.URL))
+			default:
+				return nil, refuseKling("images", "kling: each image must be image bytes, an image URL or Base64; an empty one cannot be sent")
 			}
 		}
 	}
