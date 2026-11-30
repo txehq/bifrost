@@ -4,9 +4,15 @@
 
 Official Helm charts for deploying [Bifrost](https://github.com/txehq/bifrost) - a high-performance AI gateway with unified interface for multiple providers.
 
-**Latest Version:** 2.1.51 (prereleases 2.1.52-sync.15, 2.1.52-sync.14, 2.1.52-sync.13, 2.1.52-sync.12, 2.1.52-sync.11, 2.1.52-sync.10, 2.1.52-sync.9, 2.1.52-sync.8, 2.1.52-sync.7, 2.1.52-sync.6, 2.1.52-sync.5, 2.1.52-sync.4, 2.1.52-sync.3, 2.1.52-sync.2 and 2.1.52-sync.1 carry the changes below; install them with `--devel`)
+**Latest Version:** 2.1.51 (prereleases 2.1.52-sync.16, 2.1.52-sync.15, 2.1.52-sync.14, 2.1.52-sync.13, 2.1.52-sync.12, 2.1.52-sync.11, 2.1.52-sync.10, 2.1.52-sync.9, 2.1.52-sync.8, 2.1.52-sync.7, 2.1.52-sync.6, 2.1.52-sync.5, 2.1.52-sync.4, 2.1.52-sync.3, 2.1.52-sync.2 and 2.1.52-sync.1 carry the changes below; install them with `--devel`)
 
 ## Changelog
+
+### 2.1.52-sync.16 (prerelease)
+
+The prerelease chart for transport v2.4.0-sync.16. Its templates, values and values schema are unchanged from 2.1.52-sync.15, so a chart that renders today renders the same `config.json`:
+
+- `appVersion` is now `2.4.0-sync.16`, so an empty `image.tag` selects `v2.4.0-sync.16`. That transport serves all eight on-sale Kling video models and renames two Kling usage fields (`input_duration` to `input_seconds`, `output_duration` to `output_billed_seconds`); adds the fork's own pricing rows for models the upstream datasheet lacks (Kling video, Gemini Omni Flash 1.2 video, Seedance 2.5 Flash, Seedream on the Jimeng proxy), so a virtual key with a dollar budget is no longer refused them as unpriced; and charges Gemini Omni's video input tokens. Read the transport changelog before upgrading. It adds one expand-only configstore migration (four nullable pricing columns), so v2.4.0-sync.15 runs on its schema.
 
 ### 2.1.52-sync.15 (prerelease)
 
