@@ -9148,6 +9148,8 @@ func TestCalculateCost_KlingImageForkRowsPriceEveryVariant(t *testing.T) {
 		{"2.1 text-to-image, three", generation, "kling-image-v2-1", "1K", 3, 0, 3 * 0.014},
 		{"2.1 image-to-image, two", generation, "kling-image-v2-1", "2K", 2, 1, 2 * 0.028},
 		{"2.1 image-to-image on the edit route", edit, "kling-image-v2-1", "1K", 1, 1, 0.028},
+		{"2.1 multi-image, two images from two subjects", generation, "kling-image-v2-1", "1K", 2, 2, 2 * 0.056},
+		{"2.1 multi-image, one image from a subject, a scene and a style", generation, "kling-image-v2-1", "1K", 1, 3, 0.056},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -9174,6 +9176,18 @@ func TestComputeImageOutputCost_WithInputImagesRate(t *testing.T) {
 	assert.InDelta(t, 0.056, computeImageOutputCost(pricing, withInputs, 0, 0, 0, 0, imageRequestShape{resolution: "2K"}, serviceTier{}), 1e-12)
 	assert.InDelta(t, 0.04, computeImageOutputCost(pricing, promptOnly, 0, 0, 0, 0, imageRequestShape{resolution: "2K"}, serviceTier{}), 1e-12)
 	assert.InDelta(t, 0.028, computeImageOutputCost(pricing, promptOnly, 0, 0, 0, 0, imageRequestShape{}, serviceTier{}), 1e-12)
+
+	// TXE-9122: two or more input images take output_cost_per_image_with_multiple_input_images
+	// ahead of the one-input rate; a row without it keeps the one-input rate.
+	multiple := &configstoreTables.TableModelPricing{
+		OutputCostPerImage:                        bifrost.Ptr(0.014),
+		OutputCostPerImageWithInputImages:         bifrost.Ptr(0.028),
+		OutputCostPerImageWithMultipleInputImages: bifrost.Ptr(0.056),
+	}
+	twoInputs := &schemas.ImageUsage{NumInputImages: 2, OutputTokensDetails: &schemas.ImageTokenDetails{NImages: 2}}
+	assert.InDelta(t, 0.112, computeImageOutputCost(multiple, twoInputs, 0, 0, 0, 0, imageRequestShape{}, serviceTier{}), 1e-12)
+	assert.InDelta(t, 0.056, computeImageOutputCost(multiple, withInputs, 0, 0, 0, 0, imageRequestShape{}, serviceTier{}), 1e-12)
+	assert.InDelta(t, 0.056, computeImageOutputCost(pricing, twoInputs, 0, 0, 0, 0, imageRequestShape{resolution: "2K"}, serviceTier{}), 1e-12)
 }
 
 // TXE-9122: the 8K tier is priced by output_cost_per_image_8K, and a row that stops at 4K prices

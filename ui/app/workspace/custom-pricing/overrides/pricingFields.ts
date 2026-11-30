@@ -1267,6 +1267,12 @@ export const PRICING_FIELDS = [
 		group: "image",
 		requestTypeGroups: ["image"],
 	},
+	{
+		key: "output_cost_per_image_with_multiple_input_images",
+		label: "Output / image with 2+ input images",
+		group: "image",
+		requestTypeGroups: ["image"],
+	},
 	{ key: "output_cost_per_image_512", label: "Output / image (512 resolution)", group: "image", requestTypeGroups: ["image"] },
 	{ key: "output_cost_per_image_1024", label: "Output / image (1024 resolution)", group: "image", requestTypeGroups: ["image"] },
 	{ key: "output_cost_per_image_1536", label: "Output / image (1536 resolution)", group: "image", requestTypeGroups: ["image"] },

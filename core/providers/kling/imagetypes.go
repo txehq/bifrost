@@ -68,6 +68,31 @@ func (r *KlingLegacyImageRequest) GetExtraParams() map[string]interface{} {
 	return nil
 }
 
+// KlingMultiImageRequest is the body of Image 2.1's POST /v1/images/multi-image2image.
+type KlingMultiImageRequest struct {
+	ModelName        string              `json:"model_name"`
+	Prompt           string              `json:"prompt"`
+	SubjectImageList []KlingSubjectImage `json:"subject_image_list"`
+	SceneImage       string              `json:"scene_image,omitempty"`
+	StyleImage       string              `json:"style_image,omitempty"`
+	N                *int                `json:"n,omitempty"`
+	AspectRatio      string              `json:"aspect_ratio,omitempty"`
+	WatermarkInfo    *KlingWatermarkInfo `json:"watermark_info,omitempty"`
+	CallbackURL      *string             `json:"callback_url,omitempty"`
+	ExternalTaskID   *string             `json:"external_task_id,omitempty"`
+}
+
+// GetExtraParams implements providerUtils.RequestBodyWithExtraParams. It is always empty, as for
+// KlingImageRequest.
+func (r *KlingMultiImageRequest) GetExtraParams() map[string]interface{} {
+	return nil
+}
+
+// KlingSubjectImage is one entry of subject_image_list: a URL or Base64.
+type KlingSubjectImage struct {
+	SubjectImage string `json:"subject_image"`
+}
+
 // KlingLegacyImageItem is one entry of image_list: a URL or Base64.
 type KlingLegacyImageItem struct {
 	Image string `json:"image"`

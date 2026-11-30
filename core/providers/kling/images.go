@@ -62,6 +62,7 @@ const (
 	klingImage40Path           = "/image-generation/kling-4.0"
 	klingLegacyGenerationsPath = "/v1/images/generations"
 	klingLegacyOmniImagePath   = "/v1/images/omni-image"
+	klingLegacyMultiImagePath  = "/v1/images/multi-image2image"
 )
 
 // klingImageAPI is the API family a model's create and query use.
@@ -100,7 +101,7 @@ const (
 // exempt there and checked here. Of the task control fields, Kling takes a callback URL and an
 // external task id; it has no deadline and writes to its own storage.
 var klingImageTaskFields = []string{
-	"n", "aspect_ratio", "resolution", "input_images", "response_format",
+	"n", "aspect_ratio", "resolution", "input_images", "response_format", "scene_image", "style_image",
 	schemas.TaskControlFieldCallbackURL, schemas.TaskControlFieldClientReferenceID,
 }
 
@@ -121,6 +122,7 @@ type klingImageModel struct {
 	aspectRatios      []string
 	seriesMax         int  // the largest series_amount; 0 when the model makes no series
 	maxImages         int  // reference images
+	multiImageMax     int  // subject images on /v1/images/multi-image2image; 0 when the model has no such route
 	elements          bool // takes elements of the element library
 	negativePrompt    bool // takes negative_prompt
 	imageReference    bool // takes image_reference
@@ -155,7 +157,7 @@ var klingImageModels = map[string]klingImageModel{
 	"kling-image-v2-1": {
 		api: klingImageAPIGenerations, path: klingLegacyGenerationsPath, modelName: "kling-v2-1",
 		resolutions: []string{"1k", "2k"}, defaultResolution: "1k", aspectRatios: klingAspectRatiosLegacy,
-		maxImages: 1, negativePrompt: true, imageReference: true, fidelity: true,
+		maxImages: 1, multiImageMax: 4, negativePrompt: true, imageReference: true, fidelity: true,
 	},
 	"kling-image-o1": {
 		api: klingImageAPIOmni, path: klingLegacyOmniImagePath, modelName: "kling-image-o1",
@@ -205,6 +207,8 @@ type klingImageTaskInput struct {
 	responseFormat    *string
 	seed              *int
 	images            []string // each a URL or bare Base64, as Kling takes them
+	sceneImage        string   // Image 2.1's multi-image scene reference, as Kling takes it; "" when none
+	styleImage        string   // Image 2.1's multi-image style reference, as Kling takes it; "" when none
 	elementIDs        []string
 	resultType        string
 	seriesAmount      any // int, or "auto"; nil when not sent
@@ -241,6 +245,16 @@ func klingImageGenerationInput(request *schemas.BifrostImageGenerationRequest) (
 		}
 		for _, image := range p.InputImages {
 			in.images = append(in.images, klingImageInput(image))
+		}
+		if p.SceneImage != nil {
+			if in.sceneImage = klingImageInput(*p.SceneImage); in.sceneImage == "" {
+				return nil, refuseKling("scene_image", "kling: scene_image must be an image URL or Base64")
+			}
+		}
+		if p.StyleImage != nil {
+			if in.styleImage = klingImageInput(*p.StyleImage); in.styleImage == "" {
+				return nil, refuseKling("style_image", "kling: style_image must be an image URL or Base64")
+			}
 		}
 		if bifrostErr := in.readResolution(string(p.Resolution)); bifrostErr != nil {
 			return nil, bifrostErr
@@ -441,6 +455,79 @@ func klingIsDecimalID(id string) bool {
 	return true
 }
 
+// multiImage reports whether the create goes to Kling Image 2.1's POST /v1/images/multi-image2image
+// (the TXE-9128 rule): two or more reference images, or a scene or style image. One reference
+// image and no scene or style is image-to-image on /v1/images/generations.
+func (in *klingImageTaskInput) multiImage() bool {
+	return in.spec.multiImageMax > 0 && (len(in.images) >= 2 || in.sceneImage != "" || in.styleImage != "")
+}
+
+// referenceInputs is the number of reference inputs the create sends Kling: images, the scene and
+// style images, and elements.
+func (in *klingImageTaskInput) referenceInputs() int {
+	count := len(in.images) + len(in.elementIDs)
+	if in.sceneImage != "" {
+		count++
+	}
+	if in.styleImage != "" {
+		count++
+	}
+	return count
+}
+
+// createPath is the path of the create, and of the query of a legacy task.
+func (in *klingImageTaskInput) createPath() string {
+	if in.multiImage() {
+		return klingLegacyMultiImagePath
+	}
+	return in.spec.path
+}
+
+// validateMultiImage refuses what Kling Image 2.1's multi-image route cannot take: no subject
+// image, more than it takes, and the fields of the generations endpoint it has no counterpart for.
+func (in *klingImageTaskInput) validateMultiImage() *schemas.BifrostError {
+	if in.spec.multiImageMax == 0 {
+		for _, field := range []struct{ name, value string }{{"scene_image", in.sceneImage}, {"style_image", in.styleImage}} {
+			if field.value != "" {
+				return refuseKling(field.name, fmt.Sprintf("kling: %s takes no %s; only kling-image-v2-1's multi-image route does", in.model, field.name))
+			}
+		}
+		return nil
+	}
+	if !in.multiImage() {
+		return nil
+	}
+	if len(in.images) == 0 {
+		param := "scene_image"
+		if in.sceneImage == "" {
+			param = "style_image"
+		}
+		return refuseKling(param, "kling: a scene or style image needs at least one subject image in input_images")
+	}
+	if len(in.images) > in.spec.multiImageMax {
+		return refuseKling("input_images", fmt.Sprintf("kling: %s takes at most %d subject images", in.model, in.spec.multiImageMax))
+	}
+	if in.resolution != "" {
+		return refuseKling("resolution", "kling: Image 2.1's multi-image route takes no resolution")
+	}
+	for _, field := range []struct {
+		name string
+		set  bool
+	}{
+		{"negative_prompt", in.negativePrompt != ""},
+		{klingExtraElementIDs, len(in.elementIDs) > 0},
+		{klingExtraImageReference, in.imageReference != ""},
+		{klingExtraImageFidelity, in.imageFidelity != nil},
+		{klingExtraHumanFidelity, in.humanFidelity != nil},
+	} {
+		if field.set {
+			return refuseKling(field.name, fmt.Sprintf(
+				"kling: %s is not taken with several reference images or a scene or style image (Image 2.1's multi-image route)", field.name))
+		}
+	}
+	return nil
+}
+
 // validate refuses, before any upstream call, every value Kling cannot take as given for the
 // model (contract C4 agreement three): Bifrost never drops such a field, changes it or clamps it.
 func (in *klingImageTaskInput) validate() *schemas.BifrostError {
@@ -486,6 +573,12 @@ func (in *klingImageTaskInput) validate() *schemas.BifrostError {
 	}
 
 	// Reference inputs.
+	if bifrostErr := in.validateMultiImage(); bifrostErr != nil {
+		return bifrostErr
+	}
+	if in.multiImage() {
+		return nil
+	}
 	if len(in.images) > spec.maxImages {
 		return refuseKling("input_images", fmt.Sprintf("kling: %s takes at most %d reference image(s)", in.model, spec.maxImages))
 	}
@@ -631,10 +724,29 @@ func toKlingLegacyImageRequest(in *klingImageTaskInput) *KlingLegacyImageRequest
 	return body
 }
 
+// toKlingMultiImageRequest builds the body of Image 2.1's POST /v1/images/multi-image2image for a
+// validated input: the reference images are subject_image_list, in order.
+func toKlingMultiImageRequest(in *klingImageTaskInput) *KlingMultiImageRequest {
+	body := &KlingMultiImageRequest{
+		ModelName: in.spec.modelName, Prompt: in.prompt, SceneImage: in.sceneImage, StyleImage: in.styleImage,
+		N: in.n, AspectRatio: in.aspectRatio, CallbackURL: in.callbackURL, ExternalTaskID: in.clientReferenceID,
+	}
+	for _, image := range in.images {
+		body.SubjectImageList = append(body.SubjectImageList, KlingSubjectImage{SubjectImage: image})
+	}
+	if in.watermark != nil {
+		body.WatermarkInfo = &KlingWatermarkInfo{Enabled: *in.watermark}
+	}
+	return body
+}
+
 // toKlingImageBody converts a validated input to the body of its model's create path.
 func toKlingImageBody(in *klingImageTaskInput) providerUtils.RequestBodyWithExtraParams {
 	if in.spec.api == klingImageAPINew {
 		return toKlingImageRequest(in)
+	}
+	if in.multiImage() {
+		return toKlingMultiImageRequest(in)
 	}
 	return toKlingLegacyImageRequest(in)
 }
@@ -711,7 +823,7 @@ func (provider *KlingProvider) submitImageTask(ctx *schemas.BifrostContext, key 
 
 	sendBackRawRequest := providerUtils.ShouldSendBackRawRequest(ctx, provider.sendBackRawRequest)
 	sendBackRawResponse := providerUtils.ShouldSendBackRawResponse(ctx, provider.sendBackRawResponse)
-	requestURL := provider.requestURL(ctx, in.spec.path, requestType)
+	requestURL := provider.requestURL(ctx, in.createPath(), requestType)
 	body, latency, bifrostErr := provider.do(ctx, key, fasthttp.MethodPost, requestURL, jsonData, sendBackRawRequest, sendBackRawResponse)
 	if bifrostErr != nil {
 		return nil, bifrostErr
@@ -744,12 +856,12 @@ func (provider *KlingProvider) submitImageTask(ctx *schemas.BifrostContext, key 
 		if createResp.Data == nil || createResp.Data.TaskID == "" {
 			return nil, providerUtils.EnrichError(ctx, schemas.NewProviderEmptyResultError("kling answered the create call with no task id"), jsonData, body, sendBackRawRequest, sendBackRawResponse, latency)
 		}
-		task = toBifrostKlingLegacyImageTask(createResp.Data, klingImageTaskRef{id: createResp.Data.TaskID, model: in.model, images: in.billedImages()})
+		task = toBifrostKlingLegacyImageTask(createResp.Data, klingImageTaskRef{id: createResp.Data.TaskID, model: in.model, images: in.billedImages(), multiImage: in.multiImage()})
 	}
 
 	task.ID = providerUtils.AddVideoIDProviderSuffix(task.ID, provider.GetProviderKey())
 	task.BilledImages = in.billedImages()
-	task.BilledInputImages = len(in.images) + len(in.elementIDs)
+	task.BilledInputImages = in.referenceInputs()
 	task.BilledParameters = in.billedParameters()
 	task.ExtraFields.Latency = latency.Milliseconds()
 	if sendBackRawRequest {
@@ -780,7 +892,7 @@ func (provider *KlingProvider) ImageTaskRetrieve(ctx *schemas.BifrostContext, ke
 	if spec.api == klingImageAPINew {
 		requestURL = provider.requestURL(ctx, klingTasksPath, schemas.ImageTaskRetrieveRequest) + "?" + klingTaskIDsParam + "=" + url.QueryEscape(ref.id)
 	} else {
-		requestURL = provider.requestURL(ctx, spec.path+"/"+url.PathEscape(ref.id), schemas.ImageTaskRetrieveRequest)
+		requestURL = provider.requestURL(ctx, ref.createPath(spec)+"/"+url.PathEscape(ref.id), schemas.ImageTaskRetrieveRequest)
 	}
 	body, latency, bifrostErr := provider.do(ctx, key, fasthttp.MethodGet, requestURL, nil, false, sendBackRawResponse)
 	if bifrostErr != nil {
@@ -835,40 +947,66 @@ func (provider *KlingProvider) ImageTaskRetrieve(ctx *schemas.BifrostContext, ke
 // "{vendor part}:kling" is
 //
 //	{Kling task id}|{caller model}|{images asked for}
+//	{Kling task id}|kling-image-v2-1|{images asked for}|multi-image2image
 //
-// The image count is what a task Kling's risk control blocked filtered (content_filter).
-const klingImageTaskIDSeparator = "|"
+// The image count is what a task Kling's risk control blocked filtered (content_filter). The fourth
+// part marks a task Image 2.1 made on its multi-image route, which is queried at that route's path.
+const (
+	klingImageTaskIDSeparator = "|"
+	klingImageTaskIDMulti     = "multi-image2image"
+)
 
 // klingImageTaskRef is what an image task id carries.
 type klingImageTaskRef struct {
-	id     string // Kling's task id
-	model  string // the caller name the task was created with
-	images int    // the images the create asked for
+	id         string // Kling's task id
+	model      string // the caller name the task was created with
+	images     int    // the images the create asked for
+	multiImage bool   // created on Image 2.1's /v1/images/multi-image2image
 }
 
 // encode builds the vendor part of the task id.
 func (ref klingImageTaskRef) encode() string {
-	return ref.id + klingImageTaskIDSeparator + ref.model + klingImageTaskIDSeparator + strconv.Itoa(ref.images)
+	encoded := ref.id + klingImageTaskIDSeparator + ref.model + klingImageTaskIDSeparator + strconv.Itoa(ref.images)
+	if ref.multiImage {
+		encoded += klingImageTaskIDSeparator + klingImageTaskIDMulti
+	}
+	return encoded
+}
+
+// createPath is the create path of a legacy task, at which it is queried.
+func (ref klingImageTaskRef) createPath(spec klingImageModel) string {
+	if ref.multiImage {
+		return klingLegacyMultiImagePath
+	}
+	return spec.path
 }
 
 // decodeKlingImageTaskID reads the vendor part of an image task id. An id this provider did not
-// return (no model, a model it does not serve, a count that is not one) is refused: the query
-// path depends on the model.
+// return (no model, a model it does not serve, a count that is not one, a route mark on a model
+// without that route) is refused: the query path depends on the model and the route.
 func decodeKlingImageTaskID(vendorID string) (klingImageTaskRef, *schemas.BifrostError) {
 	parts := strings.Split(vendorID, klingImageTaskIDSeparator)
 	invalid := providerUtils.NewBifrostBadRequestError(
 		"kling: invalid image task id; use the id the image task create returned ({task id}|{model}|{images}:kling)")
-	if len(parts) != 3 || parts[0] == "" || strings.Contains(parts[0], ",") {
+	if (len(parts) != 3 && len(parts) != 4) || parts[0] == "" || strings.Contains(parts[0], ",") {
 		return klingImageTaskRef{}, invalid
 	}
-	if _, ok := klingImageModels[parts[1]]; !ok {
+	spec, ok := klingImageModels[parts[1]]
+	if !ok {
 		return klingImageTaskRef{}, invalid
 	}
 	images, err := strconv.Atoi(parts[2])
 	if err != nil || images < 1 {
 		return klingImageTaskRef{}, invalid
 	}
-	return klingImageTaskRef{id: parts[0], model: parts[1], images: images}, nil
+	ref := klingImageTaskRef{id: parts[0], model: parts[1], images: images}
+	if len(parts) == 4 {
+		if parts[3] != klingImageTaskIDMulti || spec.multiImageMax == 0 {
+			return klingImageTaskRef{}, invalid
+		}
+		ref.multiImage = true
+	}
+	return ref, nil
 }
 
 // klingLegacyImageStatuses maps the legacy API's task status strings one to one; the new API's

@@ -595,6 +595,7 @@ var configstoreMigrationSteps = []migrationStep{
 	{IDs: []string{"add_google_maps_grounding_pricing_column"}, run: migrationAddGoogleMapsGroundingPricingColumn},
 	{IDs: []string{"add_kling_video_pricing_columns"}, run: migrationAddKlingVideoPricingColumns},
 	{IDs: []string{"add_kling_image_pricing_columns"}, run: migrationAddKlingImagePricingColumns},
+	{IDs: []string{"add_multiple_input_images_pricing_column"}, run: migrationAddMultipleInputImagesPricingColumn},
 }
 
 // warpLogEmbeddingColumns are the semantic-search configuration columns added
@@ -17018,6 +17019,13 @@ func migrationAddGoogleMapsGroundingPricingColumn(ctx context.Context, db *gorm.
 func migrationAddKlingImagePricingColumns(ctx context.Context, db *gorm.DB, logger schemas.Logger) error {
 	return addPricingColumnsMigration(ctx, db, logger, "add_kling_image_pricing_columns",
 		[]string{"output_cost_per_image_8k", "output_cost_per_image_with_input_images"})
+}
+
+// migrationAddMultipleInputImagesPricingColumn adds the per-image rate of an image made from two
+// or more input images (fork, TXE-9122, Kling Image 2.1's multi-image route). Expand-only.
+func migrationAddMultipleInputImagesPricingColumn(ctx context.Context, db *gorm.DB, logger schemas.Logger) error {
+	return addPricingColumnsMigration(ctx, db, logger, "add_multiple_input_images_pricing_column",
+		[]string{"output_cost_per_image_with_multiple_input_images"})
 }
 
 // addPricingColumnsMigration runs one expand-only migration that adds nullable

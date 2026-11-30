@@ -71,7 +71,7 @@ var fliqModels = []fliqModel{
 	}, klingImagePricing},
 	{schemas.Kling, "kling-image-o1", imageTasks, map[string]float64{"output_cost_per_image": 0.028}, klingImagePricing},
 	{schemas.Kling, "kling-image-v2-1", imageTasks, map[string]float64{
-		"output_cost_per_image": 0.014, "output_cost_per_image_with_input_images": 0.028,
+		"output_cost_per_image": 0.014, "output_cost_per_image_with_input_images": 0.028, "output_cost_per_image_with_multiple_input_images": 0.056,
 	}, klingImagePricing},
 	{schemas.BytePlus, "dreamina-seedance-2-5-260628", video, map[string]float64{"output_cost_per_video_token": 1.07e-05}, byteplusPricing},
 	{schemas.BytePlus, "dreamina-seedance-2-5-flash-261115", video, map[string]float64{"output_cost_per_video_token": 7e-06}, byteplusPricing},

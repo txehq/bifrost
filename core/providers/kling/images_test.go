@@ -576,6 +576,174 @@ func gjsonString(body []byte, path string) string {
 	return gjson.GetBytes(body, path).String()
 }
 
+// Kling Image 2.1's multi-image route (api/image/2-1, tab "Multi-Image to Image", read 2026-11-30)
+// takes the TXE-9128 rule: two to four reference images, or a scene or style image, go to
+// POST /v1/images/multi-image2image; otherwise the create stays on /v1/images/generations.
+func TestKlingImage21MultiImageRoute(t *testing.T) {
+	cases := []struct {
+		name   string
+		params *schemas.ImageGenerationParameters
+		want   string
+		inputs int
+	}{
+		{
+			name: "two subject images",
+			params: &schemas.ImageGenerationParameters{
+				N: schemas.Ptr(2), AspectRatio: schemas.Ptr("9:16"),
+				InputImages: []string{"https://example.test/a.png", "data:image/png;base64,iVBORw0KGgo="},
+			},
+			want: `{"model_name":"kling-v2-1","prompt":"a red fox in the snow, @image_1 as the style",` +
+				`"subject_image_list":[{"subject_image":"https://example.test/a.png"},{"subject_image":"iVBORw0KGgo="}],` +
+				`"n":2,"aspect_ratio":"9:16",` +
+				`"callback_url":"https://hooks.tokun.sh/v/` + klingReferenceID + `","external_task_id":"` + klingReferenceID + `"}`,
+			inputs: 2,
+		},
+		{
+			name: "one subject image with a scene and a style image",
+			params: &schemas.ImageGenerationParameters{
+				InputImages: []string{"https://example.test/a.png"},
+				SceneImage:  schemas.Ptr("https://example.test/scene.jpeg"), StyleImage: schemas.Ptr("data:image/png;base64,c3R5bGU="),
+				ExtraParams: map[string]any{"watermark": true},
+			},
+			want: `{"model_name":"kling-v2-1","prompt":"a red fox in the snow, @image_1 as the style",` +
+				`"subject_image_list":[{"subject_image":"https://example.test/a.png"}],` +
+				`"scene_image":"https://example.test/scene.jpeg","style_image":"c3R5bGU=","watermark_info":{"enabled":true},` +
+				`"callback_url":"https://hooks.tokun.sh/v/` + klingReferenceID + `","external_task_id":"` + klingReferenceID + `"}`,
+			inputs: 3,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			provider, captured := newMockKling(t, nil, http.StatusOK, legacyCreateBody)
+			task, bifrostErr := provider.ImageGenerationTask(testContext(t), testKey(), imageTaskRequest("kling-image-v2-1", tc.params))
+			if bifrostErr != nil {
+				t.Fatalf("ImageGenerationTask: %+v", bifrostErr.Error)
+			}
+			req := onlyRequest(t, captured)
+			if req.method != http.MethodPost || req.path != "/v1/images/multi-image2image" {
+				t.Fatalf("upstream = %s %s, want POST /v1/images/multi-image2image", req.method, req.path)
+			}
+			jsonEqual(t, string(req.body), tc.want)
+			if !strings.HasSuffix(task.ID, "%7Cmulti-image2image:kling") {
+				t.Fatalf("task id = %q, want it to carry the multi-image route", task.ID)
+			}
+			if task.BilledInputImages != tc.inputs {
+				t.Fatalf("BilledInputImages = %d, want %d", task.BilledInputImages, tc.inputs)
+			}
+		})
+	}
+
+	t.Run("one reference image and no scene or style stays on generations", func(t *testing.T) {
+		provider, captured := newMockKling(t, nil, http.StatusOK, legacyCreateBody)
+		task, bifrostErr := provider.ImageGenerationTask(testContext(t), testKey(), imageTaskRequest("kling-image-v2-1",
+			&schemas.ImageGenerationParameters{InputImages: []string{"https://example.test/a.png"}}))
+		if bifrostErr != nil {
+			t.Fatalf("ImageGenerationTask: %+v", bifrostErr.Error)
+		}
+		if req := onlyRequest(t, captured); req.path != "/v1/images/generations" {
+			t.Fatalf("upstream path = %s, want /v1/images/generations", req.path)
+		}
+		if strings.Contains(task.ID, "multi-image2image") {
+			t.Fatalf("task id = %q, want no route mark", task.ID)
+		}
+	})
+
+	t.Run("the edit route's images take the same rule", func(t *testing.T) {
+		provider, captured := newMockKling(t, nil, http.StatusOK, legacyCreateBody)
+		control := tokunControl()
+		_, bifrostErr := provider.ImageEditTask(testContext(t), testKey(), &schemas.BifrostImageEditRequest{
+			Provider: schemas.Kling, Model: "kling-image-v2-1",
+			Input: &schemas.ImageEditInput{Prompt: "both of them on a beach", Images: []schemas.ImageInput{
+				{URL: "https://example.test/a.png"}, {URL: "https://example.test/b.png"},
+			}},
+			TaskControl: &control,
+		})
+		if bifrostErr != nil {
+			t.Fatalf("ImageEditTask: %+v", bifrostErr.Error)
+		}
+		if req := onlyRequest(t, captured); req.path != "/v1/images/multi-image2image" {
+			t.Fatalf("upstream path = %s, want /v1/images/multi-image2image", req.path)
+		}
+	})
+
+	t.Run("a multi-image task is queried at its route's path", func(t *testing.T) {
+		provider, captured := newMockKling(t, nil, http.StatusOK, legacyDoneBody)
+		task, bifrostErr := provider.ImageTaskRetrieve(testContext(t), testKey(), &schemas.BifrostImageTaskRetrieveRequest{
+			Provider: schemas.Kling, ID: klingImageTaskID + "%7Ckling-image-v2-1%7C2%7Cmulti-image2image:kling",
+		})
+		if bifrostErr != nil {
+			t.Fatalf("ImageTaskRetrieve: %+v", bifrostErr.Error)
+		}
+		if req := onlyRequest(t, captured); req.method != http.MethodGet || req.path != "/v1/images/multi-image2image/"+klingImageTaskID {
+			t.Fatalf("upstream = %s %s, want GET /v1/images/multi-image2image/%s", req.method, req.path, klingImageTaskID)
+		}
+		if task.ID != klingImageTaskID+"%7Ckling-image-v2-1%7C2%7Cmulti-image2image:kling" {
+			t.Fatalf("task id = %q, want the id it was queried by", task.ID)
+		}
+		assertImageUsage(t, task, 2, 16)
+	})
+
+	t.Run("a route mark on a model without the route is refused", func(t *testing.T) {
+		provider, captured := newMockKling(t, nil, http.StatusOK, legacyDoneBody)
+		_, bifrostErr := provider.ImageTaskRetrieve(testContext(t), testKey(), &schemas.BifrostImageTaskRetrieveRequest{
+			Provider: schemas.Kling, ID: klingImageTaskID + "%7Ckling-image-v3%7C2%7Cmulti-image2image:kling",
+		})
+		if bifrostErr == nil || bifrostErr.StatusCode == nil || *bifrostErr.StatusCode != http.StatusBadRequest {
+			t.Fatalf("error = %+v, want 400", bifrostErr)
+		}
+		if n := len(captured()); n != 0 {
+			t.Fatalf("upstream calls = %d, want 0", n)
+		}
+	})
+}
+
+func TestKlingImage21MultiImageRefusals(t *testing.T) {
+	two := []string{"https://example.test/a.png", "https://example.test/b.png"}
+	cases := []struct {
+		name, model, param string
+		params             *schemas.ImageGenerationParameters
+	}{
+		{"a scene image on Image 4.0", "kling-image-4.0", "scene_image", &schemas.ImageGenerationParameters{SceneImage: schemas.Ptr("https://example.test/s.png")}},
+		{"a style image on Image 3.0", "kling-image-v3", "style_image", &schemas.ImageGenerationParameters{StyleImage: schemas.Ptr("https://example.test/s.png")}},
+		{"a scene image without a subject image", "kling-image-v2-1", "scene_image", &schemas.ImageGenerationParameters{SceneImage: schemas.Ptr("https://example.test/s.png")}},
+		{"a style image without a subject image", "kling-image-v2-1", "style_image", &schemas.ImageGenerationParameters{StyleImage: schemas.Ptr("https://example.test/s.png")}},
+		{"an empty scene image", "kling-image-v2-1", "scene_image", &schemas.ImageGenerationParameters{InputImages: two, SceneImage: schemas.Ptr(" ")}},
+		{"five subject images", "kling-image-v2-1", "input_images", &schemas.ImageGenerationParameters{InputImages: []string{"a", "b", "c", "d", "e"}}},
+		{"a resolution on the multi-image route", "kling-image-v2-1", "resolution", &schemas.ImageGenerationParameters{InputImages: two, Resolution: "2K"}},
+		{"a negative prompt on the multi-image route", "kling-image-v2-1", "negative_prompt", &schemas.ImageGenerationParameters{InputImages: two, NegativePrompt: schemas.Ptr("blurry")}},
+		{"image_reference on the multi-image route", "kling-image-v2-1", "image_reference", &schemas.ImageGenerationParameters{InputImages: two, ExtraParams: map[string]any{"image_reference": "subject"}}},
+		{"image_fidelity on the multi-image route", "kling-image-v2-1", "image_fidelity", &schemas.ImageGenerationParameters{InputImages: two, ExtraParams: map[string]any{"image_fidelity": 0.5}}},
+		{"an aspect ratio of auto on the multi-image route", "kling-image-v2-1", "aspect_ratio", &schemas.ImageGenerationParameters{InputImages: two, AspectRatio: schemas.Ptr("auto")}},
+		{"n of 10 on the multi-image route", "kling-image-v2-1", "n", &schemas.ImageGenerationParameters{InputImages: two, N: schemas.Ptr(10)}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			provider, captured := newMockKling(t, nil, http.StatusOK, legacyCreateBody)
+			_, bifrostErr := provider.ImageGenerationTask(testContext(t), testKey(), imageTaskRequest(tc.model, tc.params))
+			assertRefusal(t, bifrostErr, schemas.ErrorTypeCallerUnsupportedParameter, tc.param)
+			if n := len(captured()); n != 0 {
+				t.Fatalf("upstream calls = %d, want 0 for a refused request", n)
+			}
+		})
+	}
+
+	t.Run("core refuses scene_image and style_image for a provider that does not declare them", func(t *testing.T) {
+		for _, params := range []*schemas.ImageGenerationParameters{
+			{SceneImage: schemas.Ptr("https://example.test/s.png")}, {StyleImage: schemas.Ptr("https://example.test/s.png")},
+		} {
+			req := &schemas.BifrostRequest{RequestType: schemas.ImageGenerationTaskRequest, ImageGenerationRequest: imageTaskRequest("kling-image-4.0", params)}
+			if err := schemas.CheckUnifiedFields(req, []string{"n"}); err == nil {
+				t.Fatalf("CheckUnifiedFields accepted %+v from a provider that does not declare it", params)
+			}
+		}
+		provider, _ := newMockKling(t, nil, http.StatusOK, legacyCreateBody)
+		fields, _ := provider.SupportedUnifiedFields(schemas.ImageGenerationTaskRequest)
+		if !slices.Contains(fields, "scene_image") || !slices.Contains(fields, "style_image") {
+			t.Fatalf("kling declares %v, want scene_image and style_image", fields)
+		}
+	})
+}
+
 func BenchmarkToKlingImageGenerationRequest(b *testing.B) {
 	request := imageTaskRequest("kling-image-4.0", &schemas.ImageGenerationParameters{
 		N: schemas.Ptr(4), Resolution: "4K", AspectRatio: schemas.Ptr("16:9"),

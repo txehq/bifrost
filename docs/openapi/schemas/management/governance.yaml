@@ -2840,6 +2840,10 @@ PricingPatch:
       type: number
       minimum: 0
       description: Per image of a request that sent one or more input images; selected ahead of every other per-image rate.
+    output_cost_per_image_with_multiple_input_images:
+      type: number
+      minimum: 0
+      description: Per image of a request that sent two or more input images; selected ahead of output_cost_per_image_with_input_images.
     output_cost_per_image_512:
       type: number
       minimum: 0

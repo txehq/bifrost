@@ -2319,11 +2319,14 @@ const klingImageCreate = (path, body) => {
 		task = { kind: "new", count, units, series: settings.result_type === "series", externalID: body?.options?.external_task_id || "" };
 	} else {
 		const count = klingImageCount(body?.result_type, body?.series_amount, body?.n);
+		const kind = path.slice("/v1/images/".length);
 		let perImage = 8;
-		if (body?.model_name === "kling-v2-1" && !body?.image) perImage = 4;
+		if (body?.model_name === "kling-v2-1" && kind === "generations" && !body?.image) perImage = 4;
 		if (body?.model_name === "kling-v3-omni" && body?.resolution === "4k") perImage = 16;
+		// Image 2.1's multi-image route (TXE-9122): 16 Units an image.
+		if (kind === "multi-image2image") perImage = 16;
 		task = {
-			kind: path === "/v1/images/generations" ? "generations" : "omni-image", count, units: count * perImage,
+			kind, count, units: count * perImage,
 			series: body?.result_type === "series", externalID: body?.external_task_id || "",
 		};
 	}
@@ -3482,7 +3485,7 @@ const handleRequest = (req, res) => {
 				const taskID = prompt.includes("[pro-mode]") ? KLING_PRO_MODE_TASK_ID : KLING_TASK_ID;
 				return send(200, {}, klingEnvelope({ id: taskID, status: "submitted", create_time: 1781080778802, update_time: 1781080778802, external_id: body?.options?.external_task_id || "" }));
 			}
-			if (req.method === "POST" && [KLING_IMAGE_40_PATH, "/v1/images/generations", "/v1/images/omni-image"].includes(path)) {
+			if (req.method === "POST" && [KLING_IMAGE_40_PATH, "/v1/images/generations", "/v1/images/omni-image", "/v1/images/multi-image2image"].includes(path)) {
 				if (/blocked/.test(klingImagePrompt(path, body))) {
 					return send(400, {}, JSON.stringify({ code: 1301, message: "The content you uploaded appears to violate the community guidelines", request_id: "kling-fixture-1301" }));
 				}
@@ -3493,7 +3496,7 @@ const handleRequest = (req, res) => {
 				}
 				return send(200, {}, klingEnvelope({ task_id: id, task_status: "submitted", task_info: { external_task_id: task.externalID }, created_at: 1790000000000, updated_at: 1790000000000 }));
 			}
-			const legacyImageQuery = req.method === "GET" && path.match(/^\/v1\/images\/(generations|omni-image)\/([^/]+)$/);
+			const legacyImageQuery = req.method === "GET" && path.match(/^\/v1\/images\/(generations|omni-image|multi-image2image)\/([^/]+)$/);
 			if (legacyImageQuery) {
 				const task = klingImageTasks.get(legacyImageQuery[2]);
 				if (task && task.kind === legacyImageQuery[1]) return send(200, {}, klingEnvelope(klingLegacyImageTask(legacyImageQuery[2], task)));

@@ -77,6 +77,8 @@ var ImageGenerationRequestKnownFields = map[string]bool{
 	"aspect_ratio":        true,
 	"input_images":        true,
 	"type":                true,
+	"scene_image":         true,
+	"style_image":         true,
 }
 
 // BatchLineError is a batch line the caller got wrong: a missing body, a missing required

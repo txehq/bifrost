@@ -3239,6 +3239,7 @@ var pricingSyncUpdateColumns = []string{
 	"output_cost_per_image_4k",
 	"output_cost_per_image_8k",
 	"output_cost_per_image_with_input_images",
+	"output_cost_per_image_with_multiple_input_images",
 	"output_cost_per_image_512",
 	"output_cost_per_image_1024",
 	"output_cost_per_image_1536",

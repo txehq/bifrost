@@ -2234,8 +2234,13 @@ func computeImageOutputCost(pricing *configstoreTables.TableModelPricing, imageU
 	// per-image rate. A row with none of them leaves the image unpriced, never $0 priced. Ahead
 	// of them all, an image made from input images on a row that prices those apart (fork,
 	// TXE-9122: Kling Image 2.1 bills image-to-image at twice its text-to-image rate).
+	// An image made from two or more input images takes its own rate first (Kling Image 2.1's
+	// multi-image route).
 	var perImageRate *float64
-	if imageUsage.NumInputImages > 0 {
+	if imageUsage.NumInputImages >= 2 {
+		perImageRate = pricing.OutputCostPerImageWithMultipleInputImages
+	}
+	if perImageRate == nil && imageUsage.NumInputImages > 0 {
 		perImageRate = pricing.OutputCostPerImageWithInputImages
 	}
 	if perImageRate == nil {

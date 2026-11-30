@@ -139,7 +139,7 @@ func CheckDeclaredUnifiedFields(provider any, req *BifrostRequest) *BifrostError
 // It is one table for every provider. A request type absent from it (chat, responses,
 // rerank, ...) has no C4 fields.
 var priceAffectingUnifiedFields = func() map[RequestType][]string {
-	image := []string{"n", "size", "quality", "aspect_ratio", "response_format", "output_format", "background", "input_images", "mask", "resolution"}
+	image := []string{"n", "size", "quality", "aspect_ratio", "response_format", "output_format", "background", "input_images", "mask", "resolution", "scene_image", "style_image"}
 	speech := []string{"voice", "response_format", "speed", "instructions", "language_code", "stream_format"}
 	transcription := []string{"language", "response_format", "timestamp_granularities"}
 	video := append([]string{"seconds", "size", "audio", "input_reference", "output_format", "aspect_ratio", "resolution", "last_frame", "reference_images"}, TaskControlFields...)
