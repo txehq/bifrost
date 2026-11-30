@@ -71,8 +71,9 @@ type klingInputLimits struct {
 }
 
 // klingRule refuses a combination the path's reference page rules out. settings holds the values
-// the request asks for, or the path's documented default where it names none.
-type klingRule func(inputs *klingInputs, settings klingSettings) *schemas.BifrostError
+// the request asks for, or the path's documented default where it names none. The inputs are a
+// copy: a pointer handed to a function value escapes to the heap on every create.
+type klingRule func(inputs klingInputs, settings klingSettings) *schemas.BifrostError
 
 // klingEndpoint is one create path and what its settings and contents take, from the model's
 // reference page. A nil list means the path has no such setting, so the unified field cannot be
@@ -314,7 +315,7 @@ type klingSettings struct {
 // image-to-video (when it has a frame) or text-to-video (when it has none), then omni-video, that
 // takes everything it asks for; omni-video takes the most, so a request none takes is answered
 // with omni-video's refusal.
-func klingEndpointFor(request *schemas.BifrostVideoGenerationRequest) (*klingEndpoint, *klingInputs, *schemas.BifrostError) {
+func klingEndpointFor(request *schemas.BifrostVideoGenerationRequest) (*klingEndpoint, klingInputs, *schemas.BifrostError) {
 	// The name is matched exactly, not folded: governance and pricing read request.Model as the
 	// caller wrote it, so a spelling they do not know must not reach a model here.
 	model, ok := klingModels[request.Model]
@@ -322,11 +323,11 @@ func klingEndpointFor(request *schemas.BifrostVideoGenerationRequest) (*klingEnd
 		bifrostErr := providerUtils.NewBifrostBadRequestError(fmt.Sprintf(
 			"kling: model %q is not served by this provider (served: %s)", request.Model, strings.Join(KlingVideoModels(), ", ")))
 		bifrostErr.ExtraFields.ErrorType = schemas.ErrorTypeCallerModelUnknown
-		return nil, nil, bifrostErr
+		return nil, klingInputs{}, bifrostErr
 	}
 	inputs, bifrostErr := readKlingInputs(request)
 	if bifrostErr != nil {
-		return nil, nil, bifrostErr
+		return nil, klingInputs{}, bifrostErr
 	}
 	first := model.textToVideo
 	if inputs.hasFrames() {
@@ -337,17 +338,17 @@ func klingEndpointFor(request *schemas.BifrostVideoGenerationRequest) (*klingEnd
 		if endpoint == nil {
 			continue
 		}
-		if refusal = validateKlingVideoRequest(request, endpoint, inputs); refusal == nil {
+		if refusal = validateKlingVideoRequest(request, endpoint, &inputs); refusal == nil {
 			return endpoint, inputs, nil
 		}
 	}
-	return nil, nil, refusal
+	return nil, klingInputs{}, refusal
 }
 
 // readKlingInputs reads the request's inputs. A unified field the HTTP handler could not type
 // (its copy stays in the extra params) and an extra param of the wrong JSON type are refused.
-func readKlingInputs(request *schemas.BifrostVideoGenerationRequest) (*klingInputs, *schemas.BifrostError) {
-	inputs := &klingInputs{}
+func readKlingInputs(request *schemas.BifrostVideoGenerationRequest) (klingInputs, *schemas.BifrostError) {
+	var inputs klingInputs
 	if request.Input != nil {
 		if request.Input.InputReference != nil {
 			inputs.firstFrame = strings.TrimSpace(*request.Input.InputReference)
@@ -363,35 +364,34 @@ func readKlingInputs(request *schemas.BifrostVideoGenerationRequest) (*klingInpu
 	inputs.lastFrame = strings.TrimSpace(string(params.LastFrame))
 	for _, image := range params.ReferenceImages {
 		if strings.TrimSpace(image) == "" {
-			return nil, schemas.NewUnsupportedParameterError("reference_images", "kling: reference_images must not hold an empty entry")
+			return klingInputs{}, schemas.NewUnsupportedParameterError("reference_images", "kling: reference_images must not hold an empty entry")
 		}
 		inputs.referImages = append(inputs.referImages, strings.TrimSpace(image))
 	}
 	var bifrostErr *schemas.BifrostError
-	for _, field := range []struct {
-		name string
-		into *[]string
-	}{
-		{klingMiddleFramesExtra, &inputs.middleFrames},
-		{klingReferenceVideosExtra, &inputs.featureVideos},
-		{klingElementsExtra, &inputs.elements},
-		{klingVoicesExtra, &inputs.voices},
-	} {
-		if *field.into, bifrostErr = klingStringList(params.ExtraParams, field.name); bifrostErr != nil {
-			return nil, bifrostErr
-		}
+	if inputs.middleFrames, bifrostErr = klingStringList(params.ExtraParams, klingMiddleFramesExtra); bifrostErr != nil {
+		return klingInputs{}, bifrostErr
+	}
+	if inputs.featureVideos, bifrostErr = klingStringList(params.ExtraParams, klingReferenceVideosExtra); bifrostErr != nil {
+		return klingInputs{}, bifrostErr
+	}
+	if inputs.elements, bifrostErr = klingStringList(params.ExtraParams, klingElementsExtra); bifrostErr != nil {
+		return klingInputs{}, bifrostErr
+	}
+	if inputs.voices, bifrostErr = klingStringList(params.ExtraParams, klingVoicesExtra); bifrostErr != nil {
+		return klingInputs{}, bifrostErr
 	}
 	if value, ok := params.ExtraParams[klingDynamicRangeExtra]; ok {
 		dynamicRange, isString := value.(string)
 		if !isString || (dynamicRange != klingDynamicRangeSDR && dynamicRange != klingDynamicRangeHDR) {
-			return nil, schemas.NewUnsupportedParameterError(klingDynamicRangeExtra, `kling: dynamic_range must be "sdr" or "hdr"`)
+			return klingInputs{}, schemas.NewUnsupportedParameterError(klingDynamicRangeExtra, `kling: dynamic_range must be "sdr" or "hdr"`)
 		}
 		inputs.dynamicRange = dynamicRange
 	}
 	if value, ok := params.ExtraParams[klingOriginalAudioExtra]; ok {
 		original, isBool := value.(bool)
 		if !isBool {
-			return nil, schemas.NewUnsupportedParameterError(klingOriginalAudioExtra, "kling: original_audio must be true or false")
+			return klingInputs{}, schemas.NewUnsupportedParameterError(klingOriginalAudioExtra, "kling: original_audio must be true or false")
 		}
 		inputs.originalAudio = original
 	}
@@ -520,7 +520,7 @@ func validateKlingVideoRequest(request *schemas.BifrostVideoGenerationRequest, e
 		}
 	}
 	for _, rule := range endpoint.rules {
-		if bifrostErr := rule(inputs, settings); bifrostErr != nil {
+		if bifrostErr := rule(*inputs, settings); bifrostErr != nil {
 			return bifrostErr
 		}
 	}
@@ -596,7 +596,7 @@ func klingFlag(taken bool) int {
 
 // klingOriginalAudioNeedsAVideo: "original: ... At least one base_video or feature_video must be
 // provided" (Kling 4.0 and 4.0 Flash omni-video).
-func klingOriginalAudioNeedsAVideo(inputs *klingInputs, _ klingSettings) *schemas.BifrostError {
+func klingOriginalAudioNeedsAVideo(inputs klingInputs, _ klingSettings) *schemas.BifrostError {
 	if inputs.originalAudio && inputs.videoCount() == 0 {
 		return schemas.NewUnsupportedParameterError(klingOriginalAudioExtra,
 			"kling: original_audio keeps the sound of an input video, so the request needs video_uri or reference_videos")
@@ -606,7 +606,7 @@ func klingOriginalAudioNeedsAVideo(inputs *klingInputs, _ klingSettings) *schema
 
 // klingOriginalAudioTakesNoVoice: "original: ... Voice references cannot be included in the same
 // request" (Kling 4.0 omni-video).
-func klingOriginalAudioTakesNoVoice(inputs *klingInputs, _ klingSettings) *schemas.BifrostError {
+func klingOriginalAudioTakesNoVoice(inputs klingInputs, _ klingSettings) *schemas.BifrostError {
 	if inputs.originalAudio && len(inputs.voices) > 0 {
 		return schemas.NewUnsupportedParameterError(klingVoicesExtra, "kling: voices cannot be sent with original_audio")
 	}
@@ -615,7 +615,7 @@ func klingOriginalAudioTakesNoVoice(inputs *klingInputs, _ klingSettings) *schem
 
 // klingReferencesWithinSevenOrFourWithAVideo: reference images and elements together are at most
 // 7, and at most 4 with a reference video (Kling 3.0 Omni and O1 omni-video).
-func klingReferencesWithinSevenOrFourWithAVideo(inputs *klingInputs, _ klingSettings) *schemas.BifrostError {
+func klingReferencesWithinSevenOrFourWithAVideo(inputs klingInputs, _ klingSettings) *schemas.BifrostError {
 	limit := 7
 	if inputs.videoCount() > 0 {
 		limit = 4
@@ -629,7 +629,7 @@ func klingReferencesWithinSevenOrFourWithAVideo(inputs *klingInputs, _ klingSett
 
 // klingOmni30FramesTakeThreeElements: "When using the first frame or first and last frames to
 // generate video, a maximum of 3 element are supported" (Kling 3.0 Omni).
-func klingOmni30FramesTakeThreeElements(inputs *klingInputs, _ klingSettings) *schemas.BifrostError {
+func klingOmni30FramesTakeThreeElements(inputs klingInputs, _ klingSettings) *schemas.BifrostError {
 	if inputs.firstFrame != "" && len(inputs.elements) > 3 {
 		return schemas.NewUnsupportedParameterError(klingElementsExtra, fmt.Sprintf(
 			"kling: with a first frame, elements are at most 3; the request has %d", len(inputs.elements)))
@@ -639,7 +639,7 @@ func klingOmni30FramesTakeThreeElements(inputs *klingInputs, _ klingSettings) *s
 
 // klingBaseVideoTakesNoFrames: a video to be edited "does not support defining the first or last
 // frame" (Kling 3.0 Omni and O1).
-func klingBaseVideoTakesNoFrames(inputs *klingInputs, _ klingSettings) *schemas.BifrostError {
+func klingBaseVideoTakesNoFrames(inputs klingInputs, _ klingSettings) *schemas.BifrostError {
 	if inputs.baseVideo != "" && (inputs.firstFrame != "" || inputs.lastFrame != "") {
 		return schemas.NewUnsupportedParameterError("video_uri", "kling: a video to edit (video_uri) cannot be sent with a first or last frame")
 	}
@@ -648,7 +648,7 @@ func klingBaseVideoTakesNoFrames(inputs *klingInputs, _ klingSettings) *schemas.
 
 // klingOmni30BaseVideoTakesNoNativeAudio: with a video to be edited "the audio parameter value
 // cannot be native" (Kling 3.0 Omni).
-func klingOmni30BaseVideoTakesNoNativeAudio(inputs *klingInputs, settings klingSettings) *schemas.BifrostError {
+func klingOmni30BaseVideoTakesNoNativeAudio(inputs klingInputs, settings klingSettings) *schemas.BifrostError {
 	if inputs.baseVideo != "" && settings.audio && !settings.original {
 		return schemas.NewUnsupportedParameterError("audio", "kling: with a video to edit (video_uri) audio cannot be generated; send original_audio or audio false")
 	}
@@ -657,7 +657,7 @@ func klingOmni30BaseVideoTakesNoNativeAudio(inputs *klingInputs, settings klingS
 
 // klingOmni30FeatureVideoIsSilent: with a feature reference video "the audio parameter can only be
 // off" (Kling 3.0 Omni).
-func klingOmni30FeatureVideoIsSilent(inputs *klingInputs, settings klingSettings) *schemas.BifrostError {
+func klingOmni30FeatureVideoIsSilent(inputs klingInputs, settings klingSettings) *schemas.BifrostError {
 	if len(inputs.featureVideos) > 0 && settings.audio {
 		return schemas.NewUnsupportedParameterError("audio", "kling: with reference_videos the output is silent; audio must be false")
 	}
@@ -666,7 +666,7 @@ func klingOmni30FeatureVideoIsSilent(inputs *klingInputs, settings klingSettings
 
 // klingO1FeatureVideoTakesNoLastFrame: with a feature reference video, O1 "only supports defining
 // the first frame of the video, not the last frame".
-func klingO1FeatureVideoTakesNoLastFrame(inputs *klingInputs, _ klingSettings) *schemas.BifrostError {
+func klingO1FeatureVideoTakesNoLastFrame(inputs klingInputs, _ klingSettings) *schemas.BifrostError {
 	if len(inputs.featureVideos) > 0 && inputs.lastFrame != "" {
 		return schemas.NewUnsupportedParameterError("last_frame", "kling: last_frame cannot be sent with reference_videos")
 	}
@@ -676,7 +676,7 @@ func klingO1FeatureVideoTakesNoLastFrame(inputs *klingInputs, _ klingSettings) *
 // klingO1FirstAndLastFrameTakeNoReferences: "When using both the first and last frames, no
 // additional reference images can be added", and "Using first+last frames: Elements are not
 // supported" (O1).
-func klingO1FirstAndLastFrameTakeNoReferences(inputs *klingInputs, _ klingSettings) *schemas.BifrostError {
+func klingO1FirstAndLastFrameTakeNoReferences(inputs klingInputs, _ klingSettings) *schemas.BifrostError {
 	if inputs.firstFrame == "" || inputs.lastFrame == "" {
 		return nil
 	}
@@ -691,7 +691,7 @@ func klingO1FirstAndLastFrameTakeNoReferences(inputs *klingInputs, _ klingSettin
 
 // klingO1FirstFrameAloneIs5Or10Seconds: "When using the first frame to generate a video without
 // any other reference images or videos, only 5-second or 10-second videos can be generated" (O1).
-func klingO1FirstFrameAloneIs5Or10Seconds(inputs *klingInputs, settings klingSettings) *schemas.BifrostError {
+func klingO1FirstFrameAloneIs5Or10Seconds(inputs klingInputs, settings klingSettings) *schemas.BifrostError {
 	if inputs.firstFrame == "" || len(inputs.referImages) > 0 || inputs.videoCount() > 0 || settings.seconds == 0 {
 		return nil
 	}
@@ -704,7 +704,7 @@ func klingO1FirstFrameAloneIs5Or10Seconds(inputs *klingInputs, settings klingSet
 
 // klingNativeAudioIs1080p: "When generating videos with native audio, only 1080p resolution is
 // supported" (Kling 2.6).
-func klingNativeAudioIs1080p(_ *klingInputs, settings klingSettings) *schemas.BifrostError {
+func klingNativeAudioIs1080p(_ klingInputs, settings klingSettings) *schemas.BifrostError {
 	if settings.audio && settings.resolution != "1080p" {
 		return schemas.NewUnsupportedParameterError("resolution", fmt.Sprintf(
 			"kling: audio needs resolution 1080p; the resolution is %s", settings.resolution))
@@ -714,7 +714,7 @@ func klingNativeAudioIs1080p(_ *klingInputs, settings klingSettings) *schemas.Bi
 
 // klingFirstAndLastFrameAre1080p: "When generating videos using the first and last frames, only
 // 1080p resolution is supported" (Kling 2.6 and 2.5 Turbo).
-func klingFirstAndLastFrameAre1080p(inputs *klingInputs, settings klingSettings) *schemas.BifrostError {
+func klingFirstAndLastFrameAre1080p(inputs klingInputs, settings klingSettings) *schemas.BifrostError {
 	if inputs.firstFrame != "" && inputs.lastFrame != "" && settings.resolution != "1080p" {
 		return schemas.NewUnsupportedParameterError("resolution", fmt.Sprintf(
 			"kling: a first and a last frame need resolution 1080p; the resolution is %s", settings.resolution))
@@ -724,7 +724,7 @@ func klingFirstAndLastFrameAre1080p(inputs *klingInputs, settings klingSettings)
 
 // klingLastFrameIsSilent: "Audio generation (audio = native) is not supported when a last
 // frame (last_frame) is provided" (Kling 2.6).
-func klingLastFrameIsSilent(inputs *klingInputs, settings klingSettings) *schemas.BifrostError {
+func klingLastFrameIsSilent(inputs klingInputs, settings klingSettings) *schemas.BifrostError {
 	if inputs.lastFrame != "" && settings.audio {
 		return schemas.NewUnsupportedParameterError("audio", "kling: audio cannot be generated with a last frame")
 	}
@@ -733,7 +733,7 @@ func klingLastFrameIsSilent(inputs *klingInputs, settings klingSettings) *schema
 
 // klingVoicesNeedAudio: "When specifying a voice, the sound parameter audio cannot be off", and
 // audio is off by default (Kling 2.6).
-func klingVoicesNeedAudio(inputs *klingInputs, settings klingSettings) *schemas.BifrostError {
+func klingVoicesNeedAudio(inputs klingInputs, settings klingSettings) *schemas.BifrostError {
 	if len(inputs.voices) > 0 && !settings.audio {
 		return schemas.NewUnsupportedParameterError(klingVoicesExtra, "kling: voices need audio true")
 	}
@@ -885,7 +885,7 @@ func ToKlingVideoGenerationRequest(request *schemas.BifrostVideoGenerationReques
 	if bifrostErr != nil {
 		return nil, providerUtils.InvalidRequestErrorf("%s", bifrostErr.Error.Message)
 	}
-	return toKlingVideoRequest(request, endpoint, inputs)
+	return toKlingVideoRequest(request, endpoint, &inputs)
 }
 
 // toKlingVideoRequest builds the body for a request that klingEndpointFor checked against
