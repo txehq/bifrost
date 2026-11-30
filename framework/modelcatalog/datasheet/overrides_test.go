@@ -1447,6 +1447,25 @@ func TestPatchPricing_UnmeasuredVideoSeconds(t *testing.T) {
 	assert.Equal(t, 15.0, *back.UnmeasuredVideoSeconds)
 }
 
+// TestPatchPricing_KlingVideoFields (TXE-9110): an override sets Kling's HDR surcharges, voice
+// rate and input-video rule, and the entry and table conversions keep them.
+func TestPatchPricing_KlingVideoFields(t *testing.T) {
+	patched := patchPricing(configstoreTables.TableModelPricing{Model: "kling-4.0", Provider: "kling", Mode: "video_generation"},
+		Options{OutputCostPerVideoPerSecond1080pHDR: bifrost.Ptr(0.047), OutputCostPerVideoPerSecond4kHDR: bifrost.Ptr(0.078),
+			OutputCostPerVideoPerSecond1080pAudioVoice: bifrost.Ptr(0.168), InputVideoMinimumBilledSecondsPerOutputSecond: bifrost.Ptr(1.0)})
+	back := convertEntryToTablePricing("kling/kling-4.0", *convertTablePricingToEntry(&patched))
+	for _, row := range []configstoreTables.TableModelPricing{patched, back} {
+		require.NotNil(t, row.OutputCostPerVideoPerSecond1080pHDR)
+		require.NotNil(t, row.OutputCostPerVideoPerSecond4kHDR)
+		require.NotNil(t, row.OutputCostPerVideoPerSecond1080pAudioVoice)
+		require.NotNil(t, row.InputVideoMinimumBilledSecondsPerOutputSecond)
+		assert.Equal(t, 0.047, *row.OutputCostPerVideoPerSecond1080pHDR)
+		assert.Equal(t, 0.078, *row.OutputCostPerVideoPerSecond4kHDR)
+		assert.Equal(t, 0.168, *row.OutputCostPerVideoPerSecond1080pAudioVoice)
+		assert.Equal(t, 1.0, *row.InputVideoMinimumBilledSecondsPerOutputSecond)
+	}
+}
+
 // TestPatchPricing_FreeInputImages (TXE-7409): an override sets a video model's free input images,
 // and the entry and table conversions keep it.
 func TestPatchPricing_FreeInputImages(t *testing.T) {

@@ -286,6 +286,22 @@ func DefaultVideoSeconds(provider ModelProvider, model string) (int, bool) {
 	return 0, false
 }
 
+// DefaultVideoResolution is the resolution tier a model renders when a video create names none,
+// for the models whose default Bifrost knows, from each model's reference page: Kling 4.0 renders
+// 1080p and every other Kling video model 720p ("Default to 1080p", "Default to 720p" on
+// settings.resolution, kling.ai/document-api/api/video/*, read 2026-11-30). The Kling provider
+// judges a request by it, and pricing bands a job that named no resolution at it, since Kling's
+// task object reports no size. It is never written to a response.
+func DefaultVideoResolution(provider ModelProvider, model string) (string, bool) {
+	if provider != Kling {
+		return "", false
+	}
+	if model == "kling-4.0" {
+		return "1080p", true
+	}
+	return "720p", true
+}
+
 // BifrostVideoGenerationResponse represents the video generation job response in bifrost format.
 type BifrostVideoGenerationResponse struct {
 	ID                 string             `json:"id,omitempty"`

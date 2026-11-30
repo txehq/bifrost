@@ -279,6 +279,8 @@ func TestPriceFieldIndexesCoverEveryPriceColumn(t *testing.T) {
 		"unmeasured_video_seconds":    true, // seconds an unmeasurable video is charged up to
 		"free_input_images":           true, // a count of images the input price covers
 		"inference_geo_us_multiplier": true, // a multiplier on the prices
+		// the input video seconds billed per output second, at least (Kling 4.0)
+		"input_video_minimum_billed_seconds_per_output_second": true,
 	}
 	typ := reflect.TypeFor[configstoreTables.TableModelPricing]()
 	floatPtr := reflect.TypeFor[*float64]()

@@ -593,6 +593,7 @@ var configstoreMigrationSteps = []migrationStep{
 	{IDs: []string{"add_cached_audio_pricing_columns"}, run: migrationAddCachedAudioPricingColumns},
 	{IDs: []string{"add_free_input_images_column"}, run: migrationAddFreeInputImagesColumn},
 	{IDs: []string{"add_google_maps_grounding_pricing_column"}, run: migrationAddGoogleMapsGroundingPricingColumn},
+	{IDs: []string{"add_kling_video_pricing_columns"}, run: migrationAddKlingVideoPricingColumns},
 }
 
 // warpLogEmbeddingColumns are the semantic-search configuration columns added
@@ -17120,6 +17121,48 @@ func migrationAddPriorityImageTokenPricingColumn(ctx context.Context, db *gorm.D
 			tx = tx.WithContext(ctx)
 			if err := dropColumnIfExists(tx, logger, &tables.TableModelPricing{}, column); err != nil {
 				return fmt.Errorf("failed to drop column %s: %w", column, err)
+			}
+			return nil
+		},
+	}})
+	if err := m.Migrate(); err != nil {
+		return fmt.Errorf("error running %s migration: %w", migrationName, err)
+	}
+	return nil
+}
+
+// klingVideoPricingColumns are Kling's HDR surcharges, its voice-reference rate and its input-video
+// billing rule (fork, TXE-9110).
+var klingVideoPricingColumns = []string{
+	"output_cost_per_video_per_second_1080p_hdr",
+	"output_cost_per_video_per_second_4k_hdr",
+	"output_cost_per_video_per_second_1080p_audio_voice",
+	"input_video_minimum_billed_seconds_per_output_second",
+}
+
+// migrationAddKlingVideoPricingColumns adds klingVideoPricingColumns. Expand-only: nullable columns,
+// which a previous binary does not read.
+func migrationAddKlingVideoPricingColumns(ctx context.Context, db *gorm.DB, logger schemas.Logger) error {
+	migrationName := "add_kling_video_pricing_columns"
+	logger.Info("[configstore] starting migration %s", migrationName)
+	defer logger.Info("[configstore] finished migration %s", migrationName)
+	m := migrator.New(db, migrator.DefaultOptions, []*migrator.Migration{{
+		ID: migrationName,
+		Migrate: func(tx *gorm.DB) error {
+			tx = tx.WithContext(ctx)
+			for _, column := range klingVideoPricingColumns {
+				if err := addColumnIfNotExists(tx, logger, &tables.TableModelPricing{}, column); err != nil {
+					return fmt.Errorf("failed to add column %s: %w", column, err)
+				}
+			}
+			return nil
+		},
+		Rollback: func(tx *gorm.DB) error {
+			tx = tx.WithContext(ctx)
+			for _, column := range klingVideoPricingColumns {
+				if err := dropColumnIfExists(tx, logger, &tables.TableModelPricing{}, column); err != nil {
+					return fmt.Errorf("failed to drop column %s: %w", column, err)
+				}
 			}
 			return nil
 		},

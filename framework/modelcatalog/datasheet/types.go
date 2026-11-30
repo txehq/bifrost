@@ -578,6 +578,19 @@ type Options struct {
 	// provider_specific_entry.minimax_free_input_images (MiniMax-H3 5, MiniMax-H3-Max 2);
 	// Entry.UnmarshalJSON reads it from there. Unset means none are free.
 	FreeInputImages *float64 `json:"free_input_images,omitempty"`
+	// Kling's video price variants (fork, TXE-9110; kling.ai/document-api/pricing/base/video, read
+	// 2026-11-30):
+	//   - HDR: added per output second at 1080p and 4K when the job renders HDR
+	//     (settings.dynamic_range "hdr"; Kling 4.0).
+	//   - Voice: the 1080p with-audio rate of a job that cites a voice reference (Kling 2.6).
+	//   - InputVideoMinimumBilledSecondsPerOutputSecond: a job with a video input also pays its band's
+	//     video-input rate for its input seconds, counted as no fewer than this many per output
+	//     second. Kling 4.0 and 4.0 Flash set 1, which is Kling's "output × 2 when input ≤ output,
+	//     else input + output".
+	OutputCostPerVideoPerSecond1080pHDR           *float64 `json:"output_cost_per_video_per_second_1080p_hdr,omitempty"`
+	OutputCostPerVideoPerSecond4kHDR              *float64 `json:"output_cost_per_video_per_second_4k_hdr,omitempty"`
+	OutputCostPerVideoPerSecond1080pAudioVoice    *float64 `json:"output_cost_per_video_per_second_1080p_audio_voice,omitempty"`
+	InputVideoMinimumBilledSecondsPerOutputSecond *float64 `json:"input_video_minimum_billed_seconds_per_output_second,omitempty"`
 
 	// Costs - Other.
 	//
@@ -791,12 +804,12 @@ type costInput struct {
 	imageResolution     string // resolution tier the request named, e.g. "1K" (fork, TXE-7356)
 	imageSteps          *int   // inference steps the request named (fork, TXE-7356)
 	videoSeconds        *int
-	videoSize           string // e.g. "1920x1080", used for resolution-banded video pricing
-	videoCount          int    // generated clips on the response; 0 until the job returns them
-	videoOutputTokens   *int   // output video tokens the vendor reported (fork, TXE-7357)
-	videoInputTokens    *int   // input tokens the vendor reported on a video job (fork, TXE-9111)
-	videoInputSeconds   bool   // the vendor billed input video seconds: the job had a video input (TXE-7357)
-	videoInputImages    int    // input images the vendor received, as the create reported them (fork, TXE-7409)
+	videoSize           string  // e.g. "1920x1080", used for resolution-banded video pricing
+	videoCount          int     // generated clips on the response; 0 until the job returns them
+	videoOutputTokens   *int    // output video tokens the vendor reported (fork, TXE-7357)
+	videoInputTokens    *int    // input tokens the vendor reported on a video job (fork, TXE-9111)
+	videoInputSeconds   float64 // input video seconds the vendor billed; above 0, the job had a video input (TXE-7357, TXE-9110)
+	videoInputImages    int     // input images the vendor received, as the create reported them (fork, TXE-7409)
 	// embeddingVideoSeconds and embeddingVideoInterval are the seconds of video an embedding
 	// response embedded and the longest segment it embedded them in (fork, TXE-7357).
 	embeddingVideoSeconds  int
@@ -832,6 +845,7 @@ type customPricingEntry struct {
 type customPricingData struct {
 	exact    map[string][]customPricingEntry
 	wildcard []customPricingEntry
+	builtin  *customPricingData // the built-in overrides, consulted when none of these matches
 }
 
 // --- private helpers (shared across pricing/*.go files) ---
@@ -1363,24 +1377,28 @@ func convertEntryToTablePricing(modelKey string, entry Entry) configstoreTables.
 		OutputCostPerSecond2k:                 entry.OutputCostPerSecond2k,
 		OutputCostPerSecond4k:                 entry.OutputCostPerSecond4k,
 
-		InputCostPerVideoToken:                     entry.InputCostPerVideoToken,
-		InputCostPerVideoTokenBatches:              entry.InputCostPerVideoTokenBatches,
-		InputCostPerVideoPerSecondAbove8sInterval:  entry.InputCostPerVideoPerSecondAbove8sInterval,
-		InputCostPerVideoPerSecondAbove15sInterval: entry.InputCostPerVideoPerSecondAbove15sInterval,
-		OutputCostPerVideoToken:                    entry.OutputCostPerVideoToken,
-		OutputCostPerVideo:                         entry.OutputCostPerVideo,
-		OutputCostPerVideo768p6s:                   entry.OutputCostPerVideo768p6s,
-		OutputCostPerVideo768p10s:                  entry.OutputCostPerVideo768p10s,
-		OutputCostPerVideo1080p6s:                  entry.OutputCostPerVideo1080p6s,
-		OutputCostPerVideoPerSecond480pVideoIn:     entry.OutputCostPerVideoPerSecond480pVideoIn,
-		OutputCostPerVideoPerSecond720pVideoIn:     entry.OutputCostPerVideoPerSecond720pVideoIn,
-		OutputCostPerVideoPerSecond1080pVideoIn:    entry.OutputCostPerVideoPerSecond1080pVideoIn,
-		OutputCostPerVideoPerSecond4kVideoIn:       entry.OutputCostPerVideoPerSecond4kVideoIn,
-		OutputCostPerVideoPerSecondPro:             entry.OutputCostPerVideoPerSecondPro,
-		OutputCostPerVideoPerSecondProAudio:        entry.OutputCostPerVideoPerSecondProAudio,
-		OutputCostPerVideoPerSecondStandard:        entry.OutputCostPerVideoPerSecondStandard,
-		OutputCostPerVideoPerSecondStandardAudio:   entry.OutputCostPerVideoPerSecondStandardAudio,
-		FreeInputImages:                            entry.FreeInputImages,
+		InputCostPerVideoToken:                        entry.InputCostPerVideoToken,
+		InputCostPerVideoTokenBatches:                 entry.InputCostPerVideoTokenBatches,
+		InputCostPerVideoPerSecondAbove8sInterval:     entry.InputCostPerVideoPerSecondAbove8sInterval,
+		InputCostPerVideoPerSecondAbove15sInterval:    entry.InputCostPerVideoPerSecondAbove15sInterval,
+		OutputCostPerVideoToken:                       entry.OutputCostPerVideoToken,
+		OutputCostPerVideo:                            entry.OutputCostPerVideo,
+		OutputCostPerVideo768p6s:                      entry.OutputCostPerVideo768p6s,
+		OutputCostPerVideo768p10s:                     entry.OutputCostPerVideo768p10s,
+		OutputCostPerVideo1080p6s:                     entry.OutputCostPerVideo1080p6s,
+		OutputCostPerVideoPerSecond480pVideoIn:        entry.OutputCostPerVideoPerSecond480pVideoIn,
+		OutputCostPerVideoPerSecond720pVideoIn:        entry.OutputCostPerVideoPerSecond720pVideoIn,
+		OutputCostPerVideoPerSecond1080pVideoIn:       entry.OutputCostPerVideoPerSecond1080pVideoIn,
+		OutputCostPerVideoPerSecond4kVideoIn:          entry.OutputCostPerVideoPerSecond4kVideoIn,
+		OutputCostPerVideoPerSecondPro:                entry.OutputCostPerVideoPerSecondPro,
+		OutputCostPerVideoPerSecondProAudio:           entry.OutputCostPerVideoPerSecondProAudio,
+		OutputCostPerVideoPerSecondStandard:           entry.OutputCostPerVideoPerSecondStandard,
+		OutputCostPerVideoPerSecondStandardAudio:      entry.OutputCostPerVideoPerSecondStandardAudio,
+		FreeInputImages:                               entry.FreeInputImages,
+		OutputCostPerVideoPerSecond1080pHDR:           entry.OutputCostPerVideoPerSecond1080pHDR,
+		OutputCostPerVideoPerSecond4kHDR:              entry.OutputCostPerVideoPerSecond4kHDR,
+		OutputCostPerVideoPerSecond1080pAudioVoice:    entry.OutputCostPerVideoPerSecond1080pAudioVoice,
+		InputVideoMinimumBilledSecondsPerOutputSecond: entry.InputVideoMinimumBilledSecondsPerOutputSecond,
 
 		SearchContextCostPerQuery: entry.SearchContextCostPerQuery,
 		WebSearchCostPerRequest:   entry.WebSearchCostPerRequest,
@@ -1644,24 +1662,28 @@ func convertTablePricingToEntry(pricing *configstoreTables.TableModelPricing) *E
 		OutputCostPerSecond2k:                 pricing.OutputCostPerSecond2k,
 		OutputCostPerSecond4k:                 pricing.OutputCostPerSecond4k,
 
-		InputCostPerVideoToken:                     pricing.InputCostPerVideoToken,
-		InputCostPerVideoTokenBatches:              pricing.InputCostPerVideoTokenBatches,
-		InputCostPerVideoPerSecondAbove8sInterval:  pricing.InputCostPerVideoPerSecondAbove8sInterval,
-		InputCostPerVideoPerSecondAbove15sInterval: pricing.InputCostPerVideoPerSecondAbove15sInterval,
-		OutputCostPerVideoToken:                    pricing.OutputCostPerVideoToken,
-		OutputCostPerVideo:                         pricing.OutputCostPerVideo,
-		OutputCostPerVideo768p6s:                   pricing.OutputCostPerVideo768p6s,
-		OutputCostPerVideo768p10s:                  pricing.OutputCostPerVideo768p10s,
-		OutputCostPerVideo1080p6s:                  pricing.OutputCostPerVideo1080p6s,
-		OutputCostPerVideoPerSecond480pVideoIn:     pricing.OutputCostPerVideoPerSecond480pVideoIn,
-		OutputCostPerVideoPerSecond720pVideoIn:     pricing.OutputCostPerVideoPerSecond720pVideoIn,
-		OutputCostPerVideoPerSecond1080pVideoIn:    pricing.OutputCostPerVideoPerSecond1080pVideoIn,
-		OutputCostPerVideoPerSecond4kVideoIn:       pricing.OutputCostPerVideoPerSecond4kVideoIn,
-		OutputCostPerVideoPerSecondPro:             pricing.OutputCostPerVideoPerSecondPro,
-		OutputCostPerVideoPerSecondProAudio:        pricing.OutputCostPerVideoPerSecondProAudio,
-		OutputCostPerVideoPerSecondStandard:        pricing.OutputCostPerVideoPerSecondStandard,
-		OutputCostPerVideoPerSecondStandardAudio:   pricing.OutputCostPerVideoPerSecondStandardAudio,
-		FreeInputImages:                            pricing.FreeInputImages,
+		InputCostPerVideoToken:                        pricing.InputCostPerVideoToken,
+		InputCostPerVideoTokenBatches:                 pricing.InputCostPerVideoTokenBatches,
+		InputCostPerVideoPerSecondAbove8sInterval:     pricing.InputCostPerVideoPerSecondAbove8sInterval,
+		InputCostPerVideoPerSecondAbove15sInterval:    pricing.InputCostPerVideoPerSecondAbove15sInterval,
+		OutputCostPerVideoToken:                       pricing.OutputCostPerVideoToken,
+		OutputCostPerVideo:                            pricing.OutputCostPerVideo,
+		OutputCostPerVideo768p6s:                      pricing.OutputCostPerVideo768p6s,
+		OutputCostPerVideo768p10s:                     pricing.OutputCostPerVideo768p10s,
+		OutputCostPerVideo1080p6s:                     pricing.OutputCostPerVideo1080p6s,
+		OutputCostPerVideoPerSecond480pVideoIn:        pricing.OutputCostPerVideoPerSecond480pVideoIn,
+		OutputCostPerVideoPerSecond720pVideoIn:        pricing.OutputCostPerVideoPerSecond720pVideoIn,
+		OutputCostPerVideoPerSecond1080pVideoIn:       pricing.OutputCostPerVideoPerSecond1080pVideoIn,
+		OutputCostPerVideoPerSecond4kVideoIn:          pricing.OutputCostPerVideoPerSecond4kVideoIn,
+		OutputCostPerVideoPerSecondPro:                pricing.OutputCostPerVideoPerSecondPro,
+		OutputCostPerVideoPerSecondProAudio:           pricing.OutputCostPerVideoPerSecondProAudio,
+		OutputCostPerVideoPerSecondStandard:           pricing.OutputCostPerVideoPerSecondStandard,
+		OutputCostPerVideoPerSecondStandardAudio:      pricing.OutputCostPerVideoPerSecondStandardAudio,
+		FreeInputImages:                               pricing.FreeInputImages,
+		OutputCostPerVideoPerSecond1080pHDR:           pricing.OutputCostPerVideoPerSecond1080pHDR,
+		OutputCostPerVideoPerSecond4kHDR:              pricing.OutputCostPerVideoPerSecond4kHDR,
+		OutputCostPerVideoPerSecond1080pAudioVoice:    pricing.OutputCostPerVideoPerSecond1080pAudioVoice,
+		InputVideoMinimumBilledSecondsPerOutputSecond: pricing.InputVideoMinimumBilledSecondsPerOutputSecond,
 
 		SearchContextCostPerQuery: pricing.SearchContextCostPerQuery,
 		WebSearchCostPerRequest:   pricing.WebSearchCostPerRequest,

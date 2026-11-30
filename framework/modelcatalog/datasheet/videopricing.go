@@ -93,6 +93,13 @@ type VideoPricingDimensions struct {
 	// the reference images (VideoRequestInputImages), or the count the vendor reported. Those
 	// beyond the row's free_input_images are billed at input_cost_per_image (fork, TXE-7409).
 	InputImages *int `json:"input_images,omitempty"`
+	// InputSeconds is the input video seconds the vendor reported billing (Kling 4.0's
+	// usage.input_duration). A row with input_video_minimum_billed_seconds_per_output_second bills
+	// them (fork, TXE-9110).
+	InputSeconds *float64 `json:"input_seconds,omitempty"`
+	// VoiceReference is whether the job cites a voice reference (the "voices" extra param), which
+	// Kling 2.6 prices at its own 1080p rate (fork, TXE-9110).
+	VoiceReference *bool `json:"voice_reference,omitempty"`
 	// OutputTokens is the output video tokens the vendor reported (Seedance's completion
 	// tokens, Gemini Omni's video tokens). A model priced per video token is billed by them
 	// rather than by seconds (TXE-7357).
@@ -188,6 +195,12 @@ func (d VideoPricingDimensions) MergedWith(observed VideoPricingDimensions) Vide
 	// The vendor's own count of the input images it billed wins over the request's.
 	if observed.InputImages != nil {
 		out.InputImages = observed.InputImages
+	}
+	if observed.InputSeconds != nil {
+		out.InputSeconds = observed.InputSeconds
+	}
+	if observed.VoiceReference != nil {
+		out.VoiceReference = observed.VoiceReference
 	}
 	// A finished job reporting zero clips is a job that produced nothing, not a job
 	// we lack a count for — but only the response can say that, so it only ever
@@ -436,6 +449,13 @@ func (d VideoPricingDimensions) bandSize(provider schemas.ModelProvider, pricing
 	}
 	tier, rendered := d.requestedTier(d.renderer(provider))
 	if tier == "" {
+		// A job that named no size and no tier renders its model's default tier, where Bifrost
+		// knows one (Kling, whose task object reports no size; fork, TXE-9110).
+		if d.Size == "" {
+			if fallback, ok := schemas.DefaultVideoResolution(d.renderer(provider), d.Model); ok {
+				return fallback
+			}
+		}
 		return d.Size
 	}
 	if rendered {
@@ -504,15 +524,28 @@ func (d VideoPricingDimensions) PricedMode() string {
 	return ""
 }
 
+// PricedHDR reports whether the job renders HDR: the "dynamic_range" the create carried in Extra
+// is "hdr" (Kling 4.0, fork, TXE-9110).
+func (d VideoPricingDimensions) PricedHDR() bool {
+	dynamicRange, _ := d.Extra["dynamic_range"].(string)
+	return dynamicRange == "hdr"
+}
+
 // job returns the dimensions computeVideoCost chooses a rate by beyond size and length.
 func (d VideoPricingDimensions) job() videoJob {
-	return videoJob{
+	job := videoJob{
 		mode:         d.PricedMode(),
 		videoInput:   d.VideoInput != nil && *d.VideoInput,
 		outputTokens: d.OutputTokens,
 		inputTokens:  d.InputTokens,
 		inputImages:  intValue(d.InputImages),
+		hdr:          d.PricedHDR(),
+		voice:        d.VoiceReference != nil && *d.VoiceReference,
 	}
+	if d.InputSeconds != nil {
+		job.inputSeconds = *d.InputSeconds
+	}
+	return job
 }
 
 func intValue(v *int) int {
@@ -523,10 +556,10 @@ func intValue(v *int) int {
 }
 
 // videoBillingExtraKeys are the extra params video pricing reads from VideoPricingDimensions.Extra:
-// Kling's mode (PricedMode) and the resolution tier a provider reads from extra_params
-// (requestedTier). TestVideoBillingExtraKeysCoverEveryExtraRead parses this file and fails when
-// pricing reads another key from Extra without it being listed here.
-var videoBillingExtraKeys = []string{"mode", "resolution"}
+// Kling's mode (PricedMode), Kling's dynamic range (PricedHDR) and the resolution tier a provider
+// reads from extra_params (requestedTier). TestVideoBillingExtraKeysCoverEveryExtraRead parses this
+// file and fails when pricing reads another key from Extra without it being listed here.
+var videoBillingExtraKeys = []string{"mode", "dynamic_range", "resolution"}
 
 // VideoBillingSelectors returns the extra params of a video create that choose its rate (see
 // videoBillingExtraKeys), or nil when it carries none. It is what a job keeps of the extra params
@@ -552,7 +585,7 @@ func VideoBillingSelectors(extra map[string]any) map[string]any {
 // the media. TestVideoInputExtraKeysCoverEveryReadVideoInputsKey fails when ReadVideoInputs reads a
 // key that is not listed here.
 var videoInputExtraKeys = func() []string {
-	keys := []string{"last_frame", "reference_images", "reference_videos"}
+	keys := []string{"last_frame", "reference_images", "reference_videos", "voices"}
 	for _, native := range videoNativeFirstFrameNames {
 		keys = append(keys, native.name)
 	}
@@ -642,6 +675,7 @@ type VideoInputs struct {
 	firstFrame       bool                    // a non-empty input_reference
 	nativeFirstFrame []schemas.ModelProvider // providers whose own first-frame name the extra params carry
 	images           int                     // the last frame and the reference images
+	voices           bool                    // Kling's voices extra param: the job cites a voice reference
 }
 
 // ReadVideoInputs reads a video create's inputs; see VideoRequestInputImages for the forms counted.
@@ -658,6 +692,12 @@ func ReadVideoInputs(input *schemas.VideoGenerationInput, lastFrame string, refe
 		v.referenceVideos = len(refs) > 0
 	case string:
 		v.referenceVideos = strings.TrimSpace(refs) != ""
+	}
+	switch voices := extra["voices"].(type) {
+	case []string:
+		v.voices = nonEmptyCount(voices) > 0
+	case []any:
+		v.voices = len(voices) > 0
 	}
 	if !v.firstFrame && len(extra) > 0 {
 		for _, native := range videoNativeFirstFrameNames {
@@ -716,6 +756,10 @@ func (d *VideoPricingDimensions) ApplyVideoInputs(provider schemas.ModelProvider
 	if n := inputs.InputImages(provider); n > 0 {
 		images := n
 		d.InputImages = &images
+	}
+	d.VoiceReference = nil
+	if inputs.voices {
+		d.VoiceReference = schemas.Ptr(true)
 	}
 }
 
@@ -823,6 +867,8 @@ func VideoDimensionsFromResponse(resp *schemas.BifrostVideoGenerationResponse) V
 		}
 		if resp.Usage.InputSeconds != nil && *resp.Usage.InputSeconds > 0 {
 			dims.VideoInput = schemas.Ptr(true)
+			seconds := *resp.Usage.InputSeconds
+			dims.InputSeconds = &seconds
 		}
 		// Fork (TXE-7409): the input images the vendor billed, when it reports them.
 		if resp.Usage.InputImages != nil && *resp.Usage.InputImages >= 0 {

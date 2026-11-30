@@ -1547,6 +1547,30 @@ export const PRICING_FIELDS = [
 		group: "video",
 		requestTypeGroups: ["video"],
 	},
+	{
+		key: "output_cost_per_video_per_second_1080p_hdr",
+		label: "HDR add-on / video second (1080p)",
+		group: "video",
+		requestTypeGroups: ["video"],
+	},
+	{
+		key: "output_cost_per_video_per_second_4k_hdr",
+		label: "HDR add-on / video second (4K)",
+		group: "video",
+		requestTypeGroups: ["video"],
+	},
+	{
+		key: "output_cost_per_video_per_second_1080p_audio_voice",
+		label: "Output / video second with audio and a voice reference (1080p)",
+		group: "video",
+		requestTypeGroups: ["video"],
+	},
+	{
+		key: "input_video_minimum_billed_seconds_per_output_second",
+		label: "Minimum input video seconds billed / output second",
+		group: "video",
+		requestTypeGroups: ["video"],
+	},
 	// OCR fields
 	{
 		key: "ocr_cost_per_page",
@@ -1575,7 +1599,8 @@ export type PricingFieldUnit = "token" | "character" | "currency" | "multiplier"
  * priced per second and per image.
  */
 export function pricingFieldUnit(key: string): PricingFieldUnit {
-	if (key.endsWith("_multiplier")) return "multiplier";
+	// A count of input seconds per output second, shown as "1×", never as dollars.
+	if (key.endsWith("_multiplier") || key === "input_video_minimum_billed_seconds_per_output_second") return "multiplier";
 	const withoutContextTier = key.replace(/_above_\d+k_tokens/g, "");
 	// Before the token check: character-priced fields are scaled per 1M like
 	// token pricing, but naming their unit "tokens" contradicts their label.

@@ -222,6 +222,17 @@ func (c *customPricingData) resolve(model, mode string, scopes LookupScopes) *Op
 // so callers that need the override's identity (not just its patch) can
 // recover it without duplicating the precedence walk.
 func (c *customPricingData) resolveEntry(model, mode string, scopes LookupScopes) *customPricingEntry {
+	if e := c.resolveOwnEntry(model, mode, scopes); e != nil {
+		return e
+	}
+	if c.builtin != nil {
+		return c.builtin.resolveOwnEntry(model, mode, scopes)
+	}
+	return nil
+}
+
+// resolveOwnEntry is resolveEntry over this set alone, without the built-in set beneath it.
+func (c *customPricingData) resolveOwnEntry(model, mode string, scopes LookupScopes) *customPricingEntry {
 	for _, scopeKind := range scopePriorityOrder(scopes) {
 		for i := range c.exact[model] {
 			e := &c.exact[model][i]
@@ -274,10 +285,18 @@ func scopePriorityOrder(scopes LookupScopes) []ScopeKind {
 	return order
 }
 
-// buildCustomPricingData constructs the lookup structure from a raw override
-// slice. Wildcards are sorted longest-prefix-first so more specific patterns
-// (e.g. "gpt-4*") win over broader ones ("gpt-*") deterministically.
+// buildCustomPricingData constructs the lookup structure from the operator's
+// overrides, with the built-in set (builtinPricingData) beneath them.
 func buildCustomPricingData(overrides []Override) *customPricingData {
+	data := buildOverrideSet(overrides)
+	data.builtin = builtinPricingData
+	return data
+}
+
+// buildOverrideSet constructs the lookup structure from a raw override slice.
+// Wildcards are sorted longest-prefix-first so more specific patterns (e.g.
+// "gpt-4*") win over broader ones ("gpt-*") deterministically.
+func buildOverrideSet(overrides []Override) *customPricingData {
 	data := &customPricingData{
 		exact: make(map[string][]customPricingEntry, len(overrides)),
 	}
@@ -583,6 +602,10 @@ func patchPricing(pricing configstoreTables.TableModelPricing, override Options)
 		{dst: &patched.OutputCostPerVideoPerSecondStandard, src: override.OutputCostPerVideoPerSecondStandard},
 		{dst: &patched.OutputCostPerVideoPerSecondStandardAudio, src: override.OutputCostPerVideoPerSecondStandardAudio},
 		{dst: &patched.FreeInputImages, src: override.FreeInputImages},
+		{dst: &patched.OutputCostPerVideoPerSecond1080pHDR, src: override.OutputCostPerVideoPerSecond1080pHDR},
+		{dst: &patched.OutputCostPerVideoPerSecond4kHDR, src: override.OutputCostPerVideoPerSecond4kHDR},
+		{dst: &patched.OutputCostPerVideoPerSecond1080pAudioVoice, src: override.OutputCostPerVideoPerSecond1080pAudioVoice},
+		{dst: &patched.InputVideoMinimumBilledSecondsPerOutputSecond, src: override.InputVideoMinimumBilledSecondsPerOutputSecond},
 		{dst: &patched.InputCostPerAudioPerSecond, src: override.InputCostPerAudioPerSecond},
 		{dst: &patched.InputCostPerSecond, src: override.InputCostPerSecond},
 		{dst: &patched.InputCostPerTextMessage, src: override.InputCostPerTextMessage},
@@ -834,3 +857,78 @@ func (s *Store) DeleteOverride(id string) {
 	s.rawOverrides = updated
 	s.customPricing = buildCustomPricingData(updated)
 }
+
+// BuiltinPricingOverrides are operator pricing overrides compiled into Bifrost for models the
+// datasheet has no row for, so a request to them is priced, and admitted under a dollar budget,
+// without an operator writing them (fork, TXE-9110). They sit beneath the operator's own
+// overrides: any operator override that matches a request, in any scope, wins over them.
+//
+// Kling video, all 8 on-sale models, at the retail dollars of Kling's pricing page in the Balance
+// view (kling.ai/document-api/pricing/base/video, read 2026-11-30; research §4.3), per second of
+// output. A request names no resolution only when it takes the model's default tier
+// (schemas.DefaultVideoResolution), which pricing bands it at.
+var BuiltinPricingOverrides = []Override{
+	klingVideoOverride("kling-4.0", Options{
+		OutputCostPerVideoPerSecond720p: schemas.Ptr(0.157), OutputCostPerVideoPerSecond1080p: schemas.Ptr(0.235), OutputCostPerVideoPerSecond4k: schemas.Ptr(0.549),
+		OutputCostPerVideoPerSecond720pVideoIn: schemas.Ptr(0.094), OutputCostPerVideoPerSecond1080pVideoIn: schemas.Ptr(0.141), OutputCostPerVideoPerSecond4kVideoIn: schemas.Ptr(0.329),
+		OutputCostPerVideoPerSecond1080pHDR: schemas.Ptr(0.047), OutputCostPerVideoPerSecond4kHDR: schemas.Ptr(0.078),
+		InputVideoMinimumBilledSecondsPerOutputSecond: schemas.Ptr(1.0),
+	}),
+	klingVideoOverride("kling-4.0-flash", Options{
+		OutputCostPerVideoPerSecond720p: schemas.Ptr(0.094), OutputCostPerVideoPerSecond720pVideoIn: schemas.Ptr(0.063),
+		InputVideoMinimumBilledSecondsPerOutputSecond: schemas.Ptr(1.0),
+	}),
+	// Kling 3.0 Turbo always renders native audio and has one price per resolution.
+	klingVideoOverride("kling-3.0-turbo", Options{
+		OutputCostPerVideoPerSecond720p: schemas.Ptr(0.112), OutputCostPerVideoPerSecond1080p: schemas.Ptr(0.14),
+	}),
+	klingVideoOverride("kling-3.0", Options{
+		OutputCostPerVideoPerSecond720p: schemas.Ptr(0.084), OutputCostPerVideoPerSecond1080p: schemas.Ptr(0.112), OutputCostPerVideoPerSecond4k: schemas.Ptr(0.42),
+		OutputCostPerVideoPerSecond720pAudio: schemas.Ptr(0.126), OutputCostPerVideoPerSecond1080pAudio: schemas.Ptr(0.168), OutputCostPerVideoPerSecond4kAudio: schemas.Ptr(0.42),
+	}),
+	// Kling 3.0 Omni with a reference video renders no native audio, so its video-input rate has
+	// no audio form.
+	klingVideoOverride("kling-3.0-omni", Options{
+		OutputCostPerVideoPerSecond720p: schemas.Ptr(0.084), OutputCostPerVideoPerSecond1080p: schemas.Ptr(0.112), OutputCostPerVideoPerSecond4k: schemas.Ptr(0.42),
+		OutputCostPerVideoPerSecond720pAudio: schemas.Ptr(0.112), OutputCostPerVideoPerSecond1080pAudio: schemas.Ptr(0.14), OutputCostPerVideoPerSecond4kAudio: schemas.Ptr(0.42),
+		OutputCostPerVideoPerSecond720pVideoIn: schemas.Ptr(0.126), OutputCostPerVideoPerSecond1080pVideoIn: schemas.Ptr(0.168), OutputCostPerVideoPerSecond4kVideoIn: schemas.Ptr(0.42),
+	}),
+	klingVideoOverride("kling-o1", Options{
+		OutputCostPerVideoPerSecond720p: schemas.Ptr(0.084), OutputCostPerVideoPerSecond1080p: schemas.Ptr(0.112),
+		OutputCostPerVideoPerSecond720pVideoIn: schemas.Ptr(0.126), OutputCostPerVideoPerSecond1080pVideoIn: schemas.Ptr(0.168),
+	}),
+	// Kling 2.6 renders native audio at 1080p only.
+	klingVideoOverride("kling-2.6", Options{
+		OutputCostPerVideoPerSecond720p: schemas.Ptr(0.042), OutputCostPerVideoPerSecond1080p: schemas.Ptr(0.07),
+		OutputCostPerVideoPerSecond1080pAudio: schemas.Ptr(0.14), OutputCostPerVideoPerSecond1080pAudioVoice: schemas.Ptr(0.168),
+	}),
+	klingVideoOverride("kling-2.5-turbo", Options{
+		OutputCostPerVideoPerSecond720p: schemas.Ptr(0.042), OutputCostPerVideoPerSecond1080p: schemas.Ptr(0.07),
+	}),
+}
+
+// klingVideoOverride is the built-in override of one Kling video model: its video generations on
+// the kling provider.
+func klingVideoOverride(model string, options Options) Override {
+	return Override{
+		ID:           "builtin-kling-video-" + model,
+		Name:         "Kling " + model + " video, kling.ai pricing (Balance view)",
+		ScopeKind:    ScopeKindProvider,
+		ProviderID:   schemas.Ptr(string(schemas.Kling)),
+		MatchType:    MatchTypeExact,
+		Pattern:      model,
+		RequestTypes: []schemas.RequestType{schemas.VideoGenerationRequest},
+		Options:      options,
+	}
+}
+
+// builtinPricingData is BuiltinPricingOverrides as a lookup set, built once. Every override is
+// checked by IsValid when it is built, so a malformed one stops the process at start.
+var builtinPricingData = func() *customPricingData {
+	for i := range BuiltinPricingOverrides {
+		if err := BuiltinPricingOverrides[i].IsValid(); err != nil {
+			panic(fmt.Sprintf("built-in pricing override %s: %v", BuiltinPricingOverrides[i].ID, err))
+		}
+	}
+	return buildOverrideSet(BuiltinPricingOverrides)
+}()

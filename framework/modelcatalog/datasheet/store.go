@@ -112,6 +112,7 @@ func New(configStore configstore.ConfigStore, logger schemas.Logger, cfg Config)
 		datasheetByProvider:    make(map[schemas.ModelProvider][]string),
 		deprecatedByProvider:   make(map[schemas.ModelProvider][]string),
 		ignoreProviderCost:     make(map[schemas.ModelProvider]struct{}),
+		customPricing:          buildCustomPricingData(nil),
 		url:                    cfg.URL,
 		modelParametersURL:     cfg.ModelParametersURL,
 		syncInterval:           cfg.SyncInterval,
@@ -456,6 +457,7 @@ func NewTestStore(baseModelIndex map[string]string) *Store {
 		supportedParams:        make(map[string][]string),
 		datasheetByProvider:    make(map[schemas.ModelProvider][]string),
 		deprecatedByProvider:   make(map[schemas.ModelProvider][]string),
+		customPricing:          buildCustomPricingData(nil),
 	}
 }
 

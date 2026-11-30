@@ -3295,6 +3295,10 @@ var pricingSyncUpdateColumns = []string{
 	"output_cost_per_video_per_second_standard",
 	"output_cost_per_video_per_second_standard_audio",
 	"free_input_images",
+	"output_cost_per_video_per_second_1080p_hdr",
+	"output_cost_per_video_per_second_4k_hdr",
+	"output_cost_per_video_per_second_1080p_audio_voice",
+	"input_video_minimum_billed_seconds_per_output_second",
 	// Costs - Other
 	"search_context_cost_per_query",
 	"web_search_cost_per_request",

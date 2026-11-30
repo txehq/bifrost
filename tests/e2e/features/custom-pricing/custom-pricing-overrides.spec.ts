@@ -637,6 +637,65 @@ test.describe("Custom pricing overrides - video input images", () => {
 	});
 });
 
+// TXE-9110: Kling's HDR surcharges, its voice-reference rate and its input-video rule are override
+// fields of a video override. They save in its patch under their datasheet keys and reopen with their
+// values.
+test.describe("Custom pricing overrides - Kling video variants", () => {
+	const name = `e2e-kling-video-${Date.now()}`;
+	const fields: Array<[string, string, number]> = [
+		["output_cost_per_video_per_second_1080p_hdr", "0.047", 0.047],
+		["output_cost_per_video_per_second_4k_hdr", "0.078", 0.078],
+		["output_cost_per_video_per_second_1080p_audio_voice", "0.168", 0.168],
+		["input_video_minimum_billed_seconds_per_output_second", "1", 1],
+	];
+
+	test.afterEach(async ({ request }) => {
+		const res = await request.get("/api/governance/pricing-overrides");
+		if (!res.ok()) return;
+		const body = await res.json();
+		for (const override of body.pricing_overrides ?? []) {
+			if (override.name === name) await request.delete(`/api/governance/pricing-overrides/${override.id}`);
+		}
+	});
+
+	test("saves the HDR surcharges, the voice rate and the input-video rule on a video override, and reopens with them", async ({ page, request }) => {
+		await page.goto("/workspace/custom-pricing/overrides");
+		await page.getByTestId("pricing-override-create-btn").first().click();
+
+		await page.getByTestId("pricing-override-name-input").fill(name);
+		await page.getByTestId("pricing-override-pattern-input").fill("kling-4.0");
+		await page.getByTestId("pricing-override-request-types-btn").click();
+		await page.getByTestId("pricing-override-request-type-checkbox-video_generation").click();
+		await page.keyboard.press("Escape");
+
+		for (const [key, value] of fields) {
+			await page.getByTestId("pricing-field-search").fill(key);
+			await page.getByTestId(`pricing-field-activate-${key}`).click();
+			await page.getByTestId(`pricing-override-field-input-${key}`).fill(value);
+		}
+
+		await page.getByTestId("pricing-override-save-btn").click();
+		await expect(page.getByTestId("pricing-override-save-btn")).toBeHidden();
+
+		const res = await request.get("/api/governance/pricing-overrides");
+		expect(res.ok()).toBeTruthy();
+		const saved = ((await res.json()).pricing_overrides ?? []).find((o: { name: string }) => o.name === name);
+		expect(saved, "the override was saved").toBeTruthy();
+		const patch = JSON.parse(saved.pricing_patch);
+		for (const [key, , number] of fields) {
+			expect(patch[key], key).toBe(number);
+		}
+
+		await page.reload();
+		await page.getByTestId(`pricing-override-actions-btn-${saved.id}`).click();
+		await page.getByTestId(`pricing-override-edit-btn-${saved.id}`).click();
+		for (const [key, value] of fields) {
+			await page.getByTestId("pricing-field-search").fill(key);
+			await expect(page.getByTestId(`pricing-override-field-input-${key}`)).toHaveValue(value);
+		}
+	});
+});
+
 // TXE-7362: the Google Maps grounding fee is a pricing override field. An override that sets it,
 // with the web search fee as an explicit zero, is saved with both in its patch and reopens with
 // both values.

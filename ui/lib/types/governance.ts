@@ -798,6 +798,10 @@ export interface PricingOverridePatch {
 	output_cost_per_video_per_second_standard?: number;
 	output_cost_per_video_per_second_standard_audio?: number;
 	free_input_images?: number;
+	output_cost_per_video_per_second_1080p_hdr?: number;
+	output_cost_per_video_per_second_4k_hdr?: number;
+	output_cost_per_video_per_second_1080p_audio_voice?: number;
+	input_video_minimum_billed_seconds_per_output_second?: number;
 	// Other
 	web_search_cost_per_request?: number;
 	google_maps_grounding_cost_per_query?: number;
