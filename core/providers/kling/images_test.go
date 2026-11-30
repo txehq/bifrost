@@ -708,6 +708,13 @@ func TestKlingImage21MultiImageRefusals(t *testing.T) {
 		{"a scene image without a subject image", "kling-image-v2-1", "scene_image", &schemas.ImageGenerationParameters{SceneImage: schemas.Ptr("https://example.test/s.png")}},
 		{"a style image without a subject image", "kling-image-v2-1", "style_image", &schemas.ImageGenerationParameters{StyleImage: schemas.Ptr("https://example.test/s.png")}},
 		{"an empty scene image", "kling-image-v2-1", "scene_image", &schemas.ImageGenerationParameters{InputImages: two, SceneImage: schemas.Ptr(" ")}},
+		{"an empty subject image with a scene image", "kling-image-v2-1", "input_images", &schemas.ImageGenerationParameters{
+			InputImages: []string{""}, SceneImage: schemas.Ptr("https://example.test/s.png"),
+		}},
+		{"a whitespace subject image with a style image", "kling-image-v2-1", "input_images", &schemas.ImageGenerationParameters{
+			InputImages: []string{"https://example.test/a.png", "  "}, StyleImage: schemas.Ptr("https://example.test/s.png"),
+		}},
+		{"an empty data URL on Image 4.0", "kling-image-4.0", "input_images", &schemas.ImageGenerationParameters{InputImages: []string{"data:image/png;base64,"}}},
 		{"five subject images", "kling-image-v2-1", "input_images", &schemas.ImageGenerationParameters{InputImages: []string{"a", "b", "c", "d", "e"}}},
 		{"a resolution on the multi-image route", "kling-image-v2-1", "resolution", &schemas.ImageGenerationParameters{InputImages: two, Resolution: "2K"}},
 		{"a negative prompt on the multi-image route", "kling-image-v2-1", "negative_prompt", &schemas.ImageGenerationParameters{InputImages: two, NegativePrompt: schemas.Ptr("blurry")}},
@@ -726,6 +733,22 @@ func TestKlingImage21MultiImageRefusals(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("an empty image on the edit route is refused, not dropped", func(t *testing.T) {
+		provider, captured := newMockKling(t, nil, http.StatusOK, legacyCreateBody)
+		control := tokunControl()
+		_, bifrostErr := provider.ImageEditTask(testContext(t), testKey(), &schemas.BifrostImageEditRequest{
+			Provider: schemas.Kling, Model: "kling-image-v2-1",
+			Input: &schemas.ImageEditInput{Prompt: "both of them on a beach", Images: []schemas.ImageInput{
+				{URL: "https://example.test/a.png"}, {URL: " "},
+			}},
+			TaskControl: &control,
+		})
+		assertRefusal(t, bifrostErr, schemas.ErrorTypeCallerUnsupportedParameter, "images")
+		if n := len(captured()); n != 0 {
+			t.Fatalf("upstream calls = %d, want 0", n)
+		}
+	})
 
 	t.Run("core refuses scene_image and style_image for a provider that does not declare them", func(t *testing.T) {
 		for _, params := range []*schemas.ImageGenerationParameters{
