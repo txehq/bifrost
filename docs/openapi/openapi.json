@@ -6559,6 +6559,10 @@
                           "type": "number",
                           "description": "Seconds of output the provider billed"
                         },
+                        "output_billed_seconds": {
+                          "type": "number",
+                          "description": "Output seconds the provider bills by, when it reports them apart from output_seconds (Kling 4.0 and 4.0 Flash `usage.output_duration`)"
+                        },
                         "input_seconds": {
                           "type": "number",
                           "description": "Seconds of input media the provider billed"
@@ -7089,6 +7093,10 @@
                           "type": "number",
                           "description": "Seconds of output the provider billed"
                         },
+                        "output_billed_seconds": {
+                          "type": "number",
+                          "description": "Output seconds the provider bills by, when it reports them apart from output_seconds (Kling 4.0 and 4.0 Flash `usage.output_duration`)"
+                        },
                         "input_seconds": {
                           "type": "number",
                           "description": "Seconds of input media the provider billed"
@@ -7598,6 +7606,10 @@
                           "type": "number",
                           "description": "Seconds of output the provider billed"
                         },
+                        "output_billed_seconds": {
+                          "type": "number",
+                          "description": "Output seconds the provider bills by, when it reports them apart from output_seconds (Kling 4.0 and 4.0 Flash `usage.output_duration`)"
+                        },
                         "input_seconds": {
                           "type": "number",
                           "description": "Seconds of input media the provider billed"
@@ -7889,6 +7901,10 @@
                         "output_seconds": {
                           "type": "number",
                           "description": "Seconds of output the provider billed"
+                        },
+                        "output_billed_seconds": {
+                          "type": "number",
+                          "description": "Output seconds the provider bills by, when it reports them apart from output_seconds (Kling 4.0 and 4.0 Flash `usage.output_duration`)"
                         },
                         "input_seconds": {
                           "type": "number",
@@ -8300,6 +8316,10 @@
                         "output_seconds": {
                           "type": "number",
                           "description": "Seconds of output the provider billed"
+                        },
+                        "output_billed_seconds": {
+                          "type": "number",
+                          "description": "Output seconds the provider bills by, when it reports them apart from output_seconds (Kling 4.0 and 4.0 Flash `usage.output_duration`)"
                         },
                         "input_seconds": {
                           "type": "number",

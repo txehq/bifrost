@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -265,6 +266,235 @@ func TestKlingVideoGenerationPathAndAudioByModel(t *testing.T) {
 	}
 }
 
+// klingCallerNames are the Bifrost caller names of research §6.3 (vault Project Tokun, feature
+// fliq-kling-gemini-openai-media, Research.md, "模型 ID 对照"): every on-sale Kling video model.
+var klingCallerNames = []string{
+	"kling-4.0", "kling-4.0-flash", "kling-3.0-turbo", "kling-3.0", "kling-3.0-omni", "kling-o1", "kling-2.6", "kling-2.5-turbo",
+}
+
+// Every caller name of the model map is served, and nothing else is: a prompt alone reaches the
+// model's text path (omni-video for the models that have only that path).
+func TestKlingServesEveryCallerNameOfTheModelMap(t *testing.T) {
+	want := append([]string(nil), klingCallerNames...)
+	slices.Sort(want)
+	if got := kling.KlingVideoModels(); !slices.Equal(got, want) {
+		t.Errorf("served models = %v, want the research §6.3 caller names %v", got, want)
+	}
+	wantPath := map[string]string{
+		"kling-4.0": "/text-to-video/kling-4.0", "kling-4.0-flash": "/text-to-video/kling-4.0-flash",
+		"kling-3.0-turbo": "/text-to-video/kling-3.0-turbo", "kling-3.0": "/text-to-video/kling-3.0",
+		"kling-3.0-omni": "/omni-video/kling-3.0-omni", "kling-o1": "/omni-video/kling-o1",
+		"kling-2.6": "/text-to-video/kling-2.6", "kling-2.5-turbo": "/text-to-video/kling-2.5-turbo",
+	}
+	for _, model := range klingCallerNames {
+		t.Run(model, func(t *testing.T) {
+			provider, captured := newMockKling(t, nil, http.StatusOK, createBody)
+			resp, bifrostErr := provider.VideoGeneration(testContext(t), testKey(), videoRequest(model, nil, nil))
+			if bifrostErr != nil {
+				t.Fatalf("VideoGeneration error: %+v", bifrostErr.Error)
+			}
+			if req := onlyRequest(t, captured); req.path != wantPath[model] {
+				t.Errorf("path = %q, want %q", req.path, wantPath[model])
+			}
+			if resp.Model != model {
+				t.Errorf("model = %q, want %q", resp.Model, model)
+			}
+		})
+	}
+}
+
+// Every model on every generation mode its reference page documents (kling.ai/document-api/api/
+// video/*, the Text to Video, Image to Video and Omni Video Generation tabs, read 2026-11-30): the
+// path, the contents items with the ids a prompt cites them by, and the settings, each at the
+// edge of the model's range.
+func TestKlingVideoGenerationEveryModelAndMode(t *testing.T) {
+	const (
+		first  = "https://example.com/first.png"
+		middle = "https://example.com/middle.png"
+		last   = "https://example.com/last.png"
+		ref    = "https://example.com/ref.png"
+		video  = "https://example.com/feature.mp4"
+		base   = "https://example.com/base.mp4"
+	)
+	prompt := func(firstFrame, videoURI string) *schemas.VideoGenerationInput {
+		input := &schemas.VideoGenerationInput{Prompt: "p"}
+		if firstFrame != "" {
+			input.InputReference = schemas.Ptr(firstFrame)
+		}
+		if videoURI != "" {
+			input.VideoURI = schemas.Ptr(videoURI)
+		}
+		return input
+	}
+	for name, tc := range map[string]struct {
+		model        string
+		input        *schemas.VideoGenerationInput
+		params       *schemas.VideoGenerationParameters
+		wantPath     string
+		wantContents string // "" for text-to-video, whose prompt is top-level
+		wantSettings string
+	}{
+		"4.0 text, 30 s, 21:9, 4k hdr": {
+			model: "kling-4.0", input: prompt("", ""),
+			params:   &schemas.VideoGenerationParameters{Seconds: schemas.Ptr("30"), AspectRatio: "21:9", Resolution: "4k", ExtraParams: map[string]any{"dynamic_range": "hdr"}},
+			wantPath: "/text-to-video/kling-4.0", wantSettings: `{"duration":30,"aspect_ratio":"21:9","resolution":"4k","dynamic_range":"hdr"}`,
+		},
+		"4.0 image, first, middle and last frames, 1080p hdr": {
+			model: "kling-4.0", input: prompt(first, ""),
+			params: &schemas.VideoGenerationParameters{Seconds: schemas.Ptr("3"), Resolution: "1080p", LastFrame: last,
+				ExtraParams: map[string]any{"middle_frames": []any{middle, middle}, "dynamic_range": "hdr"}},
+			wantPath: "/image-to-video/kling-4.0",
+			wantContents: `[{"type":"prompt","text":"p"},{"type":"first_frame","url":"` + first + `"},` +
+				`{"type":"middle_frame","url":"` + middle + `","id":"middle_1"},{"type":"middle_frame","url":"` + middle + `","id":"middle_2"},` +
+				`{"type":"last_frame","url":"` + last + `"}]`,
+			wantSettings: `{"duration":3,"resolution":"1080p","dynamic_range":"hdr"}`,
+		},
+		"4.0 omni, every input kind, adaptive, native audio": {
+			model: "kling-4.0", input: prompt("", ""),
+			params: &schemas.VideoGenerationParameters{AspectRatio: "adaptive", Audio: schemas.Ptr(true), ReferenceImages: schemas.VideoReferenceImages{ref},
+				ExtraParams: map[string]any{"reference_videos": []any{video}, "elements": []any{"163"}, "voices": []any{"829837252279803904"}}},
+			wantPath: "/omni-video/kling-4.0",
+			wantContents: `[{"type":"prompt","text":"p"},{"type":"refer_image","url":"` + ref + `","id":"image_1"},` +
+				`{"type":"feature_video","url":"` + video + `","id":"video_1"},{"type":"element","element_id":"163","id":"element_1"},` +
+				`{"type":"voice","voice_id":"829837252279803904","id":"voice_1"}]`,
+			wantSettings: `{"aspect_ratio":"adaptive","audio":"native"}`,
+		},
+		"4.0 omni, video to edit with its own sound": {
+			model: "kling-4.0", input: prompt("", base),
+			params:       &schemas.VideoGenerationParameters{ExtraParams: map[string]any{"original_audio": true}},
+			wantPath:     "/omni-video/kling-4.0",
+			wantContents: `[{"type":"prompt","text":"p"},{"type":"base_video","url":"` + base + `","id":"base_video"}]`,
+			wantSettings: `{"audio":"original"}`,
+		},
+		"4.0 first frame with an aspect ratio goes to omni": {
+			model: "kling-4.0", input: prompt(first, ""),
+			params:       &schemas.VideoGenerationParameters{AspectRatio: "4:3"},
+			wantPath:     "/omni-video/kling-4.0",
+			wantContents: `[{"type":"prompt","text":"p"},{"type":"first_frame","url":"` + first + `"}]`,
+			wantSettings: `{"aspect_ratio":"4:3"}`,
+		},
+		"4.0 Flash text, 20 s, 3:4": {
+			model: "kling-4.0-flash", input: prompt("", ""),
+			params:   &schemas.VideoGenerationParameters{Seconds: schemas.Ptr("20"), AspectRatio: "3:4", Resolution: "720p"},
+			wantPath: "/text-to-video/kling-4.0-flash", wantSettings: `{"duration":20,"aspect_ratio":"3:4","resolution":"720p"}`,
+		},
+		"4.0 Flash image": {
+			model: "kling-4.0-flash", input: prompt(first, ""),
+			params:       &schemas.VideoGenerationParameters{Seconds: schemas.Ptr("3")},
+			wantPath:     "/image-to-video/kling-4.0-flash",
+			wantContents: `[{"type":"prompt","text":"p"},{"type":"first_frame","url":"` + first + `"}]`, wantSettings: `{"duration":3}`,
+		},
+		"4.0 Flash omni, first frame, reference image and video": {
+			model: "kling-4.0-flash", input: prompt(first, ""),
+			params: &schemas.VideoGenerationParameters{AspectRatio: "adaptive", ReferenceImages: schemas.VideoReferenceImages{ref},
+				ExtraParams: map[string]any{"reference_videos": []any{video}, "original_audio": true}},
+			wantPath: "/omni-video/kling-4.0-flash",
+			wantContents: `[{"type":"prompt","text":"p"},{"type":"first_frame","url":"` + first + `"},{"type":"refer_image","url":"` + ref + `","id":"image_1"},` +
+				`{"type":"feature_video","url":"` + video + `","id":"video_1"}]`,
+			wantSettings: `{"aspect_ratio":"adaptive","audio":"original"}`,
+		},
+		"3.0 Turbo text, 15 s, 1080p": {
+			model: "kling-3.0-turbo", input: prompt("", ""),
+			params:   &schemas.VideoGenerationParameters{Seconds: schemas.Ptr("15"), Resolution: "1080p", AspectRatio: "1:1"},
+			wantPath: "/text-to-video/kling-3.0-turbo", wantSettings: `{"duration":15,"resolution":"1080p","aspect_ratio":"1:1"}`,
+		},
+		"3.0 Turbo image": {
+			model: "kling-3.0-turbo", input: prompt(first, ""),
+			params:       &schemas.VideoGenerationParameters{Seconds: schemas.Ptr("3")},
+			wantPath:     "/image-to-video/kling-3.0-turbo",
+			wantContents: `[{"type":"prompt","text":"p"},{"type":"first_frame","url":"` + first + `"}]`, wantSettings: `{"duration":3}`,
+		},
+		"3.0 image, first and last frames and three elements": {
+			model: "kling-3.0", input: prompt(first, ""),
+			params: &schemas.VideoGenerationParameters{LastFrame: last, Audio: schemas.Ptr(true),
+				ExtraParams: map[string]any{"elements": []any{"1", "2", "3"}}},
+			wantPath: "/image-to-video/kling-3.0",
+			wantContents: `[{"type":"prompt","text":"p"},{"type":"first_frame","url":"` + first + `"},{"type":"last_frame","url":"` + last + `"},` +
+				`{"type":"element","element_id":"1","id":"element_1"},{"type":"element","element_id":"2","id":"element_2"},{"type":"element","element_id":"3","id":"element_3"}]`,
+			wantSettings: `{"audio":"native"}`,
+		},
+		"3.0 Omni, reference images and an element": {
+			model: "kling-3.0-omni", input: prompt("", ""),
+			params: &schemas.VideoGenerationParameters{AspectRatio: "9:16", Resolution: "4k", ReferenceImages: schemas.VideoReferenceImages{ref, ref},
+				ExtraParams: map[string]any{"elements": []any{"7"}}},
+			wantPath: "/omni-video/kling-3.0-omni",
+			wantContents: `[{"type":"prompt","text":"p"},{"type":"refer_image","url":"` + ref + `","id":"image_1"},{"type":"refer_image","url":"` + ref + `","id":"image_2"},` +
+				`{"type":"element","element_id":"7","id":"element_1"}]`,
+			wantSettings: `{"aspect_ratio":"9:16","resolution":"4k"}`,
+		},
+		"3.0 Omni, video to edit with its own sound": {
+			model: "kling-3.0-omni", input: prompt("", base),
+			params:       &schemas.VideoGenerationParameters{ExtraParams: map[string]any{"original_audio": true}},
+			wantPath:     "/omni-video/kling-3.0-omni",
+			wantContents: `[{"type":"prompt","text":"p"},{"type":"base_video","url":"` + base + `","id":"base_video"}]`,
+			wantSettings: `{"audio":"original"}`,
+		},
+		"3.0 Omni, feature video, silent": {
+			model: "kling-3.0-omni", input: prompt("", ""),
+			params:       &schemas.VideoGenerationParameters{Audio: schemas.Ptr(false), ExtraParams: map[string]any{"reference_videos": []any{video}}},
+			wantPath:     "/omni-video/kling-3.0-omni",
+			wantContents: `[{"type":"prompt","text":"p"},{"type":"feature_video","url":"` + video + `","id":"video_1"}]`,
+			wantSettings: `{"audio":"off"}`,
+		},
+		"O1, feature video and reference images, its sound kept": {
+			model: "kling-o1", input: prompt(first, ""),
+			params: &schemas.VideoGenerationParameters{Seconds: schemas.Ptr("7"), Audio: schemas.Ptr(true), ReferenceImages: schemas.VideoReferenceImages{ref},
+				ExtraParams: map[string]any{"reference_videos": []any{video}}},
+			wantPath: "/omni-video/kling-o1",
+			wantContents: `[{"type":"prompt","text":"p"},{"type":"first_frame","url":"` + first + `"},{"type":"refer_image","url":"` + ref + `","id":"image_1"},` +
+				`{"type":"feature_video","url":"` + video + `","id":"video_1"}]`,
+			wantSettings: `{"duration":7,"audio":"original"}`,
+		},
+		"2.6 text with audio at 1080p": {
+			model: "kling-2.6", input: prompt("", ""),
+			params:   &schemas.VideoGenerationParameters{Seconds: schemas.Ptr("10"), Resolution: "1080p", Audio: schemas.Ptr(true), AspectRatio: "9:16"},
+			wantPath: "/text-to-video/kling-2.6", wantSettings: `{"duration":10,"resolution":"1080p","audio":"native","aspect_ratio":"9:16"}`,
+		},
+		"2.6 image with two voices": {
+			model: "kling-2.6", input: prompt(first, ""),
+			params:   &schemas.VideoGenerationParameters{Resolution: "1080p", Audio: schemas.Ptr(true), ExtraParams: map[string]any{"voices": []string{"891495440020668439", "2"}}},
+			wantPath: "/image-to-video/kling-2.6",
+			wantContents: `[{"type":"prompt","text":"p"},{"type":"first_frame","url":"` + first + `"},` +
+				`{"type":"voice","voice_id":"891495440020668439","id":"voice_1"},{"type":"voice","voice_id":"2","id":"voice_2"}]`,
+			wantSettings: `{"resolution":"1080p","audio":"native"}`,
+		},
+		"2.5 Turbo text": {
+			model: "kling-2.5-turbo", input: prompt("", ""),
+			params:   &schemas.VideoGenerationParameters{Seconds: schemas.Ptr("5"), Resolution: "720p"},
+			wantPath: "/text-to-video/kling-2.5-turbo", wantSettings: `{"duration":5,"resolution":"720p"}`,
+		},
+		"2.5 Turbo first and last frames at 1080p": {
+			model: "kling-2.5-turbo", input: prompt(first, ""),
+			params:       &schemas.VideoGenerationParameters{Resolution: "1080p", LastFrame: last},
+			wantPath:     "/image-to-video/kling-2.5-turbo",
+			wantContents: `[{"type":"prompt","text":"p"},{"type":"first_frame","url":"` + first + `"},{"type":"last_frame","url":"` + last + `"}]`,
+			wantSettings: `{"resolution":"1080p"}`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			provider, captured := newMockKling(t, nil, http.StatusOK, createBody)
+			if _, bifrostErr := provider.VideoGeneration(testContext(t), testKey(), videoRequest(tc.model, tc.input, tc.params)); bifrostErr != nil {
+				t.Fatalf("VideoGeneration error: %+v", bifrostErr.Error)
+			}
+			req := onlyRequest(t, captured)
+			if req.path != tc.wantPath {
+				t.Errorf("path = %q, want %q", req.path, tc.wantPath)
+			}
+			body := gjson.ParseBytes(req.body)
+			if tc.wantContents == "" {
+				if body.Get("prompt").String() != "p" || body.Get("contents").Exists() {
+					t.Errorf("text-to-video carries the prompt at the top level: %s", req.body)
+				}
+			} else if got := body.Get("contents").Raw; !jsonEqual(t, got, tc.wantContents) {
+				t.Errorf("contents = %s\nwant       %s", got, tc.wantContents)
+			}
+			if got := body.Get("settings").Raw; !jsonEqual(t, got, tc.wantSettings) {
+				t.Errorf("settings = %s, want %s", got, tc.wantSettings)
+			}
+		})
+	}
+}
+
 // The extra field watermark becomes options.watermark_info; every other extra field is merged
 // into settings, whether or not the caller sent x-bf-passthrough-extra-params.
 func TestKlingVideoGenerationExtraFields(t *testing.T) {
@@ -286,6 +516,15 @@ func TestKlingVideoGenerationExtraFields(t *testing.T) {
 	if body.Get("watermark").Exists() || body.Get("multi_shot").Exists() || body.Get("settings.watermark").Exists() {
 		t.Errorf("an extra field was left outside its Kling field: %s", body.Raw)
 	}
+}
+
+// stringsOf is n copies of s.
+func stringsOf(n int, s string) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = s
+	}
+	return out
 }
 
 func assertRefusal(t *testing.T, bifrostErr *schemas.BifrostError, errorType schemas.ErrorType, param string) {
@@ -330,10 +569,63 @@ func TestKlingVideoGenerationRefusesUndeliverableValues(t *testing.T) {
 		"seed":                             {model: "kling-3.0", params: &schemas.VideoGenerationParameters{Seed: schemas.Ptr(7)}, param: "seed"},
 		"last frame without a first frame": {model: "kling-3.0", params: &schemas.VideoGenerationParameters{LastFrame: "https://example.com/last.png"}, param: "last_frame"},
 		"last frame only on omni":          {model: "kling-o1", params: &schemas.VideoGenerationParameters{LastFrame: "https://example.com/last.png"}, param: "last_frame"},
-		"source video":                     {model: "kling-3.0-omni", input: &schemas.VideoGenerationInput{Prompt: "p", VideoURI: schemas.Ptr("https://example.com/in.mp4")}, param: "video_uri"},
+		"source video on a model without":  {model: "kling-3.0", input: &schemas.VideoGenerationInput{Prompt: "p", VideoURI: schemas.Ptr("https://example.com/in.mp4")}, param: "video_uri"},
 		"non-string resolution":            {model: "kling-3.0", params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"resolution": float64(1080)}}, param: "resolution"},
 		"reference images as objects":      {model: "kling-3.0-omni", params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"reference_images": []interface{}{map[string]interface{}{"uri": "https://example.com/r.png"}}}}, param: "reference_images"},
 		"watermark that is not a boolean":  {model: "kling-3.0", params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"watermark": "yes"}}, param: "watermark"},
+
+		// Each model's own ranges.
+		"4.0 above 30 seconds":            {model: "kling-4.0", params: &schemas.VideoGenerationParameters{Seconds: schemas.Ptr("31")}, param: "seconds"},
+		"4.0 Flash above 20 seconds":      {model: "kling-4.0-flash", params: &schemas.VideoGenerationParameters{Seconds: schemas.Ptr("21")}, param: "seconds"},
+		"4.0 Flash at 1080p":              {model: "kling-4.0-flash", params: &schemas.VideoGenerationParameters{Resolution: "1080p"}, param: "resolution"},
+		"4.0 aspect ratio it lacks":       {model: "kling-4.0", params: &schemas.VideoGenerationParameters{AspectRatio: "5:4"}, param: "aspect_ratio"},
+		"3.0 Turbo at 4k":                 {model: "kling-3.0-turbo", params: &schemas.VideoGenerationParameters{Resolution: "4k"}, param: "resolution"},
+		"3.0 Turbo audio":                 {model: "kling-3.0-turbo", params: &schemas.VideoGenerationParameters{Audio: schemas.Ptr(true)}, param: "audio"},
+		"2.6 seven seconds":               {model: "kling-2.6", params: &schemas.VideoGenerationParameters{Seconds: schemas.Ptr("7")}, param: "seconds"},
+		"4.0 silent":                      {model: "kling-4.0", params: &schemas.VideoGenerationParameters{Audio: schemas.Ptr(false)}, param: "audio"},
+		"hdr at 720p":                     {model: "kling-4.0", params: &schemas.VideoGenerationParameters{Resolution: "720p", ExtraParams: map[string]interface{}{"dynamic_range": "hdr"}}, param: "dynamic_range"},
+		"dynamic_range on 3.0":            {model: "kling-3.0", params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"dynamic_range": "sdr"}}, param: "dynamic_range"},
+		"dynamic_range on 4.0 Flash":      {model: "kling-4.0-flash", params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"dynamic_range": "hdr"}}, param: "dynamic_range"},
+		"dynamic_range Kling lacks":       {model: "kling-4.0", params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"dynamic_range": "HDR10"}}, param: "dynamic_range"},
+		"original_audio on 3.0":           {model: "kling-3.0", params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"original_audio": true}}, param: "original_audio"},
+		"original_audio without a video":  {model: "kling-4.0", params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"original_audio": true}}, param: "original_audio"},
+		"original_audio with audio false": {model: "kling-3.0-omni", input: &schemas.VideoGenerationInput{Prompt: "p", VideoURI: schemas.Ptr("https://example.com/b.mp4")}, params: &schemas.VideoGenerationParameters{Audio: schemas.Ptr(false), ExtraParams: map[string]interface{}{"original_audio": true}}, param: "original_audio"},
+		"original_audio with a voice":     {model: "kling-4.0", input: &schemas.VideoGenerationInput{Prompt: "p", VideoURI: schemas.Ptr("https://example.com/b.mp4")}, params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"original_audio": true, "voices": []interface{}{"1"}}}, param: "voices"},
+		"original_audio not a boolean":    {model: "kling-4.0", params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"original_audio": "yes"}}, param: "original_audio"},
+		"elements not a list":             {model: "kling-4.0", params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"elements": "163"}}, param: "elements"},
+		"an empty voice":                  {model: "kling-4.0", params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"voices": []interface{}{""}}}, param: "voices"},
+
+		// Each model's input counts.
+		"4.0 eleven frames":            {model: "kling-4.0", input: firstFrame, params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"middle_frames": stringsOf(10, "https://example.com/m.png")}}, param: "middle_frames"},
+		"4.0 six reference videos":     {model: "kling-4.0", params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"reference_videos": stringsOf(6, "https://example.com/v.mp4")}}, param: "reference_videos"},
+		"4.0 four voices":              {model: "kling-4.0", params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"voices": stringsOf(4, "v")}}, param: "voices"},
+		"4.0 sixteen inputs":           {model: "kling-4.0", params: &schemas.VideoGenerationParameters{ReferenceImages: schemas.VideoReferenceImages(stringsOf(10, "https://example.com/r.png")), ExtraParams: map[string]interface{}{"elements": stringsOf(6, "e")}}, param: "elements"},
+		"4.0 Flash voices":             {model: "kling-4.0-flash", params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"voices": []interface{}{"1"}}}, param: "voices"},
+		"4.0 Flash middle frames":      {model: "kling-4.0-flash", input: firstFrame, params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"middle_frames": []interface{}{"https://example.com/m.png"}}}, param: "middle_frames"},
+		"3.0 Turbo last frame":         {model: "kling-3.0-turbo", input: firstFrame, params: &schemas.VideoGenerationParameters{LastFrame: "https://example.com/l.png"}, param: "last_frame"},
+		"3.0 middle frames":            {model: "kling-3.0", input: firstFrame, params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"middle_frames": []interface{}{"https://example.com/m.png"}}}, param: "middle_frames"},
+		"3.0 four elements":            {model: "kling-3.0", input: firstFrame, params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"elements": stringsOf(4, "e")}}, param: "elements"},
+		"3.0 elements without a frame": {model: "kling-3.0", params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"elements": []interface{}{"e"}}}, param: "elements"},
+		"3.0 reference images":         {model: "kling-3.0", params: &schemas.VideoGenerationParameters{ReferenceImages: schemas.VideoReferenceImages{"https://example.com/r.png"}}, param: "reference_images"},
+		"2.5 Turbo voices":             {model: "kling-2.5-turbo", input: firstFrame, params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"voices": []interface{}{"1"}}}, param: "voices"},
+
+		// Each page's combination rules.
+		"3.0 Omni eight references":                       {model: "kling-3.0-omni", params: &schemas.VideoGenerationParameters{ReferenceImages: schemas.VideoReferenceImages(stringsOf(5, "https://example.com/r.png")), ExtraParams: map[string]interface{}{"elements": stringsOf(3, "e")}}, param: "reference_images"},
+		"3.0 Omni five references with a video":           {model: "kling-3.0-omni", params: &schemas.VideoGenerationParameters{Audio: schemas.Ptr(false), ReferenceImages: schemas.VideoReferenceImages(stringsOf(5, "https://example.com/r.png")), ExtraParams: map[string]interface{}{"reference_videos": []interface{}{"https://example.com/v.mp4"}}}, param: "reference_images"},
+		"3.0 Omni two videos":                             {model: "kling-3.0-omni", input: &schemas.VideoGenerationInput{Prompt: "p", VideoURI: schemas.Ptr("https://example.com/b.mp4")}, params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"reference_videos": []interface{}{"https://example.com/v.mp4"}}}, param: "reference_videos"},
+		"3.0 Omni four elements with a frame":             {model: "kling-3.0-omni", input: firstFrame, params: &schemas.VideoGenerationParameters{ExtraParams: map[string]interface{}{"elements": stringsOf(4, "e")}}, param: "elements"},
+		"3.0 Omni video to edit and a frame":              {model: "kling-3.0-omni", input: &schemas.VideoGenerationInput{Prompt: "p", InputReference: schemas.Ptr("https://example.com/f.png"), VideoURI: schemas.Ptr("https://example.com/b.mp4")}, param: "video_uri"},
+		"3.0 Omni video to edit with audio":               {model: "kling-3.0-omni", input: &schemas.VideoGenerationInput{Prompt: "p", VideoURI: schemas.Ptr("https://example.com/b.mp4")}, params: &schemas.VideoGenerationParameters{Audio: schemas.Ptr(true)}, param: "audio"},
+		"3.0 Omni feature video with audio":               {model: "kling-3.0-omni", params: &schemas.VideoGenerationParameters{Audio: schemas.Ptr(true), ExtraParams: map[string]interface{}{"reference_videos": []interface{}{"https://example.com/v.mp4"}}}, param: "audio"},
+		"O1 first frame alone at 7 seconds":               {model: "kling-o1", input: firstFrame, params: &schemas.VideoGenerationParameters{Seconds: schemas.Ptr("7")}, param: "seconds"},
+		"O1 first and last frames with a reference image": {model: "kling-o1", input: firstFrame, params: &schemas.VideoGenerationParameters{LastFrame: "https://example.com/l.png", ReferenceImages: schemas.VideoReferenceImages{"https://example.com/r.png"}}, param: "reference_images"},
+		"O1 first and last frames with an element":        {model: "kling-o1", input: firstFrame, params: &schemas.VideoGenerationParameters{LastFrame: "https://example.com/l.png", ExtraParams: map[string]interface{}{"elements": []interface{}{"e"}}}, param: "elements"},
+		"O1 feature video and a last frame":               {model: "kling-o1", input: firstFrame, params: &schemas.VideoGenerationParameters{LastFrame: "https://example.com/l.png", ExtraParams: map[string]interface{}{"reference_videos": []interface{}{"https://example.com/v.mp4"}}}, param: "last_frame"},
+		"2.6 audio at 720p":                               {model: "kling-2.6", params: &schemas.VideoGenerationParameters{Resolution: "720p", Audio: schemas.Ptr(true)}, param: "resolution"},
+		"2.6 audio at the 720p default":                   {model: "kling-2.6", params: &schemas.VideoGenerationParameters{Audio: schemas.Ptr(true)}, param: "resolution"},
+		"2.6 voices without audio":                        {model: "kling-2.6", input: firstFrame, params: &schemas.VideoGenerationParameters{Resolution: "1080p", ExtraParams: map[string]interface{}{"voices": []interface{}{"1"}}}, param: "voices"},
+		"2.6 last frame with audio":                       {model: "kling-2.6", input: firstFrame, params: &schemas.VideoGenerationParameters{Resolution: "1080p", Audio: schemas.Ptr(true), LastFrame: "https://example.com/l.png"}, param: "audio"},
+		"2.5 Turbo first and last at 720p":                {model: "kling-2.5-turbo", input: firstFrame, params: &schemas.VideoGenerationParameters{LastFrame: "https://example.com/l.png"}, param: "resolution"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			provider, captured := newMockKling(t, nil, http.StatusOK, createBody)
@@ -391,7 +683,8 @@ func TestKlingDeclaresDeliverableFields(t *testing.T) {
 
 	delivered := &schemas.VideoGenerationParameters{
 		Seconds: schemas.Ptr("5"), Resolution: "720p", AspectRatio: "16:9", Audio: schemas.Ptr(true), LastFrame: "https://example.com/l.png",
-		NegativePrompt: schemas.Ptr("blurry"), TaskControlParameters: tokunControl(),
+		ReferenceImages: schemas.VideoReferenceImages{"https://example.com/r.png"},
+		NegativePrompt:  schemas.Ptr("blurry"), TaskControlParameters: tokunControl(),
 	}
 	req := bifrostRequest(schemas.VideoGenerationRequest, delivered)
 	if bifrostErr := schemas.CheckDeclaredUnifiedFields(provider, req); bifrostErr != nil {
@@ -404,7 +697,6 @@ func TestKlingDeclaresDeliverableFields(t *testing.T) {
 	for param, params := range map[string]*schemas.VideoGenerationParameters{
 		"size":              {Size: "1280x720"},
 		"output_format":     {OutputFormat: schemas.Ptr("mov")},
-		"reference_images":  {ReferenceImages: schemas.VideoReferenceImages{"https://example.com/r.png"}},
 		"type":              {Type: schemas.Ptr("upscale")},
 		"upscale_factor":    {UpscaleFactor: schemas.Ptr(2)},
 		"target_megapixels": {TargetMegapixels: schemas.Ptr(8)},
@@ -729,6 +1021,43 @@ func TestKlingUsageFromBilling(t *testing.T) {
 	resp, _ := kling.ToBifrostVideoGenerationResponse(&kling.KlingTask{ID: "1", Status: "succeeded", Outputs: []kling.KlingOutput{{Type: "video", URL: klingVideoURL}}})
 	if resp.Usage != nil || resp.Seconds != nil {
 		t.Errorf("usage/seconds = %+v/%v, want none: Kling reported none", resp.Usage, resp.Seconds)
+	}
+}
+
+// Kling 4.0 and 4.0 Flash report the durations they bill by in usage: the input videos' seconds
+// become usage.input_seconds and the billed output seconds usage.output_billed_seconds, while
+// usage.output_seconds stays the length delivered. The task object is the Query Task example of
+// kling.ai/document-api/api/video/4-0 (read 2026-11-30) with its placeholders filled in.
+func TestKlingUsageFromKling40Durations(t *testing.T) {
+	body := `{"code":0,"message":"SUCCEED","request_id":"req-40","data":[{"id":"` + klingTaskID + `","status":"succeeded","message":"",` +
+		`"create_time":1781080778802,"update_time":1781080794151,"external_id":"",` +
+		`"outputs":[{"type":"video","id":"vid_1","url":"` + klingVideoURL + `","watermark_url":"","duration":"5.04"}],` +
+		`"usage":{"input_duration":"8.03","output_duration":"5"},` +
+		`"billing":[{"charge_type":"unit","amount":"7.95","package_type":"video"}]}]}`
+	provider, _ := newMockKling(t, nil, http.StatusOK, body)
+	resp, bifrostErr := provider.VideoRetrieve(testContext(t), testKey(), &schemas.BifrostVideoRetrieveRequest{Provider: schemas.Kling, ID: klingTaskID + ":kling"})
+	if bifrostErr != nil {
+		t.Fatalf("VideoRetrieve error: %+v", bifrostErr.Error)
+	}
+	usage := resp.Usage
+	if usage == nil || usage.OutputSeconds == nil || *usage.OutputSeconds != 5.04 {
+		t.Fatalf("usage.output_seconds = %+v, want the delivered 5.04", usage)
+	}
+	if usage.InputSeconds == nil || *usage.InputSeconds != 8.03 {
+		t.Errorf("usage.input_seconds = %v, want Kling's input_duration 8.03", usage.InputSeconds)
+	}
+	if usage.OutputBilledSeconds == nil || *usage.OutputBilledSeconds != 5 {
+		t.Errorf("usage.output_billed_seconds = %v, want Kling's output_duration 5", usage.OutputBilledSeconds)
+	}
+	if usage.VendorCost == nil || usage.VendorCost.Amount != 7.95 {
+		t.Errorf("usage.vendor_cost = %+v, want 7.95 unit", usage.VendorCost)
+	}
+
+	// A task without video input reports output_duration alone.
+	resp, _ = kling.ToBifrostVideoGenerationResponse(&kling.KlingTask{ID: "1", Status: "succeeded",
+		Outputs: []kling.KlingOutput{{Type: "video", URL: klingVideoURL, Duration: "10"}}, Usage: &kling.KlingUsage{OutputDuration: "10"}})
+	if resp.Usage == nil || resp.Usage.InputSeconds != nil || resp.Usage.OutputBilledSeconds == nil || *resp.Usage.OutputBilledSeconds != 10 {
+		t.Errorf("usage = %+v, want output_billed_seconds 10 and no input_seconds", resp.Usage)
 	}
 }
 

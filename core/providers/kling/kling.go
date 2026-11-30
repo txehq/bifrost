@@ -106,16 +106,13 @@ func (provider *KlingProvider) VideoGeneration(ctx *schemas.BifrostContext, key 
 	if bifrostErr := providerUtils.CheckOperationAllowed(schemas.Kling, provider.customProviderConfig, schemas.VideoGenerationRequest); bifrostErr != nil {
 		return nil, bifrostErr
 	}
-	endpoint, bifrostErr := klingEndpointFor(request)
+	endpoint, inputs, bifrostErr := klingEndpointFor(request)
 	if bifrostErr != nil {
-		return nil, bifrostErr
-	}
-	if bifrostErr := validateKlingVideoRequest(request, endpoint); bifrostErr != nil {
 		return nil, bifrostErr
 	}
 	jsonData, bifrostErr := providerUtils.CheckContextAndGetRequestBody(ctx, request,
 		func() (providerUtils.RequestBodyWithExtraParams, error) {
-			return toKlingVideoRequest(request, endpoint)
+			return toKlingVideoRequest(request, endpoint, inputs)
 		})
 	if bifrostErr != nil {
 		return nil, bifrostErr
