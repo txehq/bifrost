@@ -503,7 +503,7 @@
       ]
     },
     {
-      "name": "519.11 the settled Kling job is priced at 5 whole seconds of the reported 5.1 at the datasheet rate, not at the 10 the create asked for (video without seconds)",
+      "name": "519.11 the settled Kling job is priced at 5 whole seconds of the reported 5.1 at Kling's rate, not at the 10 the create asked for (video without seconds)",
       "request": {
         "method": "GET",
         "header": [],
@@ -580,8 +580,8 @@
               "pm.test('settled at 5 seconds: 5.1 rounded, where an integer-only read dropped the fraction and fell back to the 10 requested', function () {",
               "  pm.expect(row.video_debug.accounting.seconds, JSON.stringify(row.video_debug)).to.equal(5);",
               "});",
-              "pm.test('priced at 5 s x $0.10, the fixture datasheet rate for kling-3.0', function () {",
-              "  pm.expect(row.cost, JSON.stringify(row).slice(0, 1500)).to.be.closeTo(0.5, 1e-9);",
+              "pm.test('priced at 5 s x $0.084, Kling 3.0 silent at its 720p default (the built-in Kling price, TXE-9110)', function () {",
+              "  pm.expect(row.cost, JSON.stringify(row).slice(0, 1500)).to.be.closeTo(0.42, 1e-9);",
               "});"
             ]
           }
