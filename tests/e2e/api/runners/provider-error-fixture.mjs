@@ -727,11 +727,6 @@ const fixturePricing = {
 	"fixture-image-standard-tier": { provider: "gemini", mode: "image_generation", input_cost_per_token: 3e-7, output_cost_per_image_token: 3e-5, output_cost_per_image_token_priority: 5.4e-5 },
 	// A provider the datasheet knows and list-models cannot enumerate, for run-bounds-wire.mjs.
 	"fireworks_ai/accounts/fixture/models/known": { provider: "fireworks_ai", mode: "chat", input_cost_per_token: 0.000001, output_cost_per_token: 0.000002 },
-	// TXE-7297: a per-second Kling video rate, so folder 519 can read the price a settled job got from the 5.1 second
-	// clip the Kling query reports. Nothing settles a video unless a row turns provider job accounting on.
-	// TXE-7357: a pro-mode rate too, so folder 571 can read that a job created with mode "pro" settles at it.
-	// A job that names no mode (folder 519) keeps the unbanded 0.1.
-	"kling-3.0": { provider: "kling", mode: "video_generation", output_cost_per_video_per_second: 0.1, output_cost_per_video_per_second_pro: 0.224 },
 	// TXE-7306: a 720p rate with and without generated audio, so folder 549 can read which one a
 	// settled job got. The figures are Model Studio's for wan2.6-i2v-flash 720P (0.025 silent, 0.05
 	// with audio); the unbanded 0.1 shows a job that matched no band.

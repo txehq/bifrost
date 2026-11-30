@@ -1,5 +1,5 @@
 {
-  "name": "571. A Kling job created in pro mode settles at the pro rate the datasheet publishes, not the unbanded rate (video mode rate) [SERIAL]",
+  "name": "571. A Kling job created in pro mode records its mode and settles at its resolution band, which Kling prices by (video mode rate) [SERIAL]",
   "item": [
     {
       "name": "571.1 the fixture gateway runs with provider job accounting off; its client config is kept to restore at the end (video mode rate)",
@@ -229,7 +229,7 @@
       ]
     },
     {
-      "name": "571.5 the settled pro-mode Kling job is priced at the pro rate, $0.224 a second, not the unbanded $0.10 (video mode rate)",
+      "name": "571.5 the settled pro-mode Kling job records the mode and is priced at its 720p band, $0.084 a second (video mode rate)",
       "request": {
         "method": "GET",
         "header": [],
@@ -306,10 +306,10 @@
               "pm.test('the settlement records the mode it priced', function () {",
               "  pm.expect(row.video_debug.accounting.mode, JSON.stringify(row.video_debug)).to.equal('pro');",
               "});",
-              "// The fixture prices kling-3.0 at $0.10 a second unbanded and $0.224 in pro mode. Kling reports a 5.1 second",
-              "// clip, settled at 5 whole seconds. Before TXE-7357 every mode billed the unbanded rate: 5 x 0.10 = 0.50.",
-              "pm.test('priced at 5 s x $0.224, the fixture datasheet pro rate for kling-3.0', function () {",
-              "  pm.expect(row.cost, JSON.stringify(row).slice(0, 1500)).to.be.closeTo(1.12, 1e-9);",
+              "// Kling prices Kling 3.0 by resolution, which its new API sets apart from any mode (TXE-9110): the job names none,",
+              "// so it renders Kling 3.0's 720p default, $0.084 a second silent. Kling reports a 5.1 second clip, settled at 5.",
+              "pm.test('priced at 5 s x $0.084, the 720p band, which the mode does not move', function () {",
+              "  pm.expect(row.cost, JSON.stringify(row).slice(0, 1500)).to.be.closeTo(0.42, 1e-9);",
               "});"
             ]
           }
