@@ -582,7 +582,7 @@
           "name": "Kling API Key",
           "value": "env.KLING_API_KEY",
           "weight": 1,
-          "models": ["kling-3.0", "kling-3.0-omni", "kling-2.5-turbo", "kling-o1"]
+          "models": ["kling-4.0", "kling-4.0-flash", "kling-3.0-turbo", "kling-3.0", "kling-3.0-omni", "kling-o1", "kling-2.6", "kling-2.5-turbo"]
         }
       ],
       "network_config": {

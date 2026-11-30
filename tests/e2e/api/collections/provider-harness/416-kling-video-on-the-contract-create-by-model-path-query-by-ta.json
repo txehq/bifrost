@@ -1142,6 +1142,1279 @@
           ]
         }
       }
+    },
+    {
+      "name": "416.23 reset the fixture's hit counters before every model and mode (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the fixture reset its counters', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().data[0].reset).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{providerErrorFixtureUrl}}/__reset"
+      }
+    },
+    {
+      "name": "416.24 /v1/videos - text-to-video at 30 seconds, 21:9, 4k with HDR - kling/kling-4.0 (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('create returns the queued task object', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().status, 'status: ' + pm.response.text()).to.eql('queued');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-api-key",
+            "value": "kling-key-b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-4.0\",\n  \"prompt\": \"m40 text\",\n  \"seconds\": \"30\",\n  \"aspect_ratio\": \"21:9\",\n  \"resolution\": \"4k\",\n  \"dynamic_range\": \"hdr\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.25 /v1/videos - image-to-video with a first, a middle and a last frame, 1080p HDR - kling/kling-4.0 (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('create returns the queued task object', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().status, 'status: ' + pm.response.text()).to.eql('queued');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-api-key",
+            "value": "kling-key-b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-4.0\",\n  \"prompt\": \"m40 image\",\n  \"input_reference\": \"https://example.test/first.png\",\n  \"middle_frames\": [\"https://example.test/middle.png\"],\n  \"last_frame\": \"https://example.test/last.png\",\n  \"resolution\": \"1080p\",\n  \"dynamic_range\": \"hdr\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.26 /v1/videos - omni-video with a reference image, a reference video, an element and a voice, adaptive, native audio - kling/kling-4.0 (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('create returns the queued task object', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().status, 'status: ' + pm.response.text()).to.eql('queued');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-api-key",
+            "value": "kling-key-b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-4.0\",\n  \"prompt\": \"m40 omni\",\n  \"reference_images\": [\"https://example.test/ref.png\"],\n  \"reference_videos\": [\"https://example.test/feature.mp4\"],\n  \"elements\": [\"163\"],\n  \"voices\": [\"829837252279803904\"],\n  \"aspect_ratio\": \"adaptive\",\n  \"audio\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.27 /v1/videos - text-to-video at 20 seconds, 3:4 - kling/kling-4.0-flash (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('create returns the queued task object', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().status, 'status: ' + pm.response.text()).to.eql('queued');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-api-key",
+            "value": "kling-key-b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-4.0-flash\",\n  \"prompt\": \"flash text\",\n  \"seconds\": \"20\",\n  \"aspect_ratio\": \"3:4\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.28 /v1/videos - image-to-video from a first frame - kling/kling-4.0-flash (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('create returns the queued task object', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().status, 'status: ' + pm.response.text()).to.eql('queued');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-api-key",
+            "value": "kling-key-b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-4.0-flash\",\n  \"prompt\": \"flash image\",\n  \"input_reference\": \"https://example.test/first.png\",\n  \"seconds\": \"3\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.29 /v1/videos - omni-video editing a video and keeping its sound - kling/kling-4.0-flash (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('create returns the queued task object', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().status, 'status: ' + pm.response.text()).to.eql('queued');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-api-key",
+            "value": "kling-key-b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-4.0-flash\",\n  \"prompt\": \"flash omni\",\n  \"video_uri\": \"https://example.test/base.mp4\",\n  \"original_audio\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.30 /v1/videos - text-to-video at 15 seconds, 1080p - kling/kling-3.0-turbo (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('create returns the queued task object', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().status, 'status: ' + pm.response.text()).to.eql('queued');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-api-key",
+            "value": "kling-key-b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-3.0-turbo\",\n  \"prompt\": \"turbo text\",\n  \"seconds\": \"15\",\n  \"resolution\": \"1080p\",\n  \"aspect_ratio\": \"1:1\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.31 /v1/videos - image-to-video from a first frame - kling/kling-3.0-turbo (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('create returns the queued task object', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().status, 'status: ' + pm.response.text()).to.eql('queued');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-api-key",
+            "value": "kling-key-b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-3.0-turbo\",\n  \"prompt\": \"turbo image\",\n  \"input_reference\": \"https://example.test/first.png\",\n  \"resolution\": \"720p\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.32 /v1/videos - text-to-video at 3 seconds, silent - kling/kling-3.0 (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('create returns the queued task object', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().status, 'status: ' + pm.response.text()).to.eql('queued');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-api-key",
+            "value": "kling-key-b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-3.0\",\n  \"prompt\": \"v3 text\",\n  \"seconds\": \"3\",\n  \"aspect_ratio\": \"16:9\",\n  \"audio\": false\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.33 /v1/videos - image-to-video with a first and a last frame and three elements, native audio - kling/kling-3.0 (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('create returns the queued task object', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().status, 'status: ' + pm.response.text()).to.eql('queued');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-api-key",
+            "value": "kling-key-b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-3.0\",\n  \"prompt\": \"v3 image\",\n  \"input_reference\": \"https://example.test/first.png\",\n  \"last_frame\": \"https://example.test/last.png\",\n  \"elements\": [\"1\", \"2\", \"3\"],\n  \"audio\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.34 /v1/videos - omni-video with a reference image and a reference video, silent, 1080p - kling/kling-3.0-omni (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('create returns the queued task object', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().status, 'status: ' + pm.response.text()).to.eql('queued');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-api-key",
+            "value": "kling-key-b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-3.0-omni\",\n  \"prompt\": \"v3 omni\",\n  \"reference_images\": [\"https://example.test/ref.png\"],\n  \"reference_videos\": [\"https://example.test/feature.mp4\"],\n  \"resolution\": \"1080p\",\n  \"audio\": false\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.35 /v1/videos - omni-video from a first frame at 10 seconds, its sound kept - kling/kling-o1 (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('create returns the queued task object', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().status, 'status: ' + pm.response.text()).to.eql('queued');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-api-key",
+            "value": "kling-key-b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-o1\",\n  \"prompt\": \"o1 omni\",\n  \"input_reference\": \"https://example.test/first.png\",\n  \"seconds\": \"10\",\n  \"audio\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.36 /v1/videos - text-to-video with native audio at 1080p - kling/kling-2.6 (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('create returns the queued task object', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().status, 'status: ' + pm.response.text()).to.eql('queued');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-api-key",
+            "value": "kling-key-b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-2.6\",\n  \"prompt\": \"v26 text\",\n  \"seconds\": \"10\",\n  \"resolution\": \"1080p\",\n  \"audio\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.37 /v1/videos - image-to-video with two voices and native audio at 1080p - kling/kling-2.6 (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('create returns the queued task object', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().status, 'status: ' + pm.response.text()).to.eql('queued');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-api-key",
+            "value": "kling-key-b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-2.6\",\n  \"prompt\": \"v26 image\",\n  \"input_reference\": \"https://example.test/first.png\",\n  \"voices\": [\"891495440020668439\", \"2\"],\n  \"resolution\": \"1080p\",\n  \"audio\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.38 /v1/videos - text-to-video at 5 seconds, 720p, 9:16 - kling/kling-2.5-turbo (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('create returns the queued task object', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().status, 'status: ' + pm.response.text()).to.eql('queued');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-api-key",
+            "value": "kling-key-b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-2.5-turbo\",\n  \"prompt\": \"v25 text\",\n  \"seconds\": \"5\",\n  \"resolution\": \"720p\",\n  \"aspect_ratio\": \"9:16\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.39 /v1/videos - image-to-video with a first and a last frame at 1080p - kling/kling-2.5-turbo (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('create returns the queued task object', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().status, 'status: ' + pm.response.text()).to.eql('queued');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-api-key",
+            "value": "kling-key-b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-2.5-turbo\",\n  \"prompt\": \"v25 image\",\n  \"input_reference\": \"https://example.test/first.png\",\n  \"last_frame\": \"https://example.test/last.png\",\n  \"resolution\": \"1080p\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.40 every model and mode reached Kling once on its own path with its inputs as contents items and its settings unchanged (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "var calls = pm.response.json().data[0].calls;",
+              "var first = { type: 'first_frame', url: 'https://example.test/first.png' };",
+              "var last = { type: 'last_frame', url: 'https://example.test/last.png' };",
+              "var prompt = function (text) { return { type: 'prompt', text: text }; };",
+              "var want = [",
+              "  ['/text-to-video/kling-4.0', { prompt: 'm40 text', settings: { duration: 30, aspect_ratio: '21:9', resolution: '4k', dynamic_range: 'hdr' } }],",
+              "  ['/image-to-video/kling-4.0', { contents: [prompt('m40 image'), first, { type: 'middle_frame', url: 'https://example.test/middle.png', id: 'middle_1' }, last], settings: { resolution: '1080p', dynamic_range: 'hdr' } }],",
+              "  ['/omni-video/kling-4.0', { contents: [prompt('m40 omni'), { type: 'refer_image', url: 'https://example.test/ref.png', id: 'image_1' }, { type: 'feature_video', url: 'https://example.test/feature.mp4', id: 'video_1' }, { type: 'element', element_id: '163', id: 'element_1' }, { type: 'voice', voice_id: '829837252279803904', id: 'voice_1' }], settings: { aspect_ratio: 'adaptive', audio: 'native' } }],",
+              "  ['/text-to-video/kling-4.0-flash', { prompt: 'flash text', settings: { duration: 20, aspect_ratio: '3:4' } }],",
+              "  ['/image-to-video/kling-4.0-flash', { contents: [prompt('flash image'), first], settings: { duration: 3 } }],",
+              "  ['/omni-video/kling-4.0-flash', { contents: [prompt('flash omni'), { type: 'base_video', url: 'https://example.test/base.mp4', id: 'base_video' }], settings: { audio: 'original' } }],",
+              "  ['/text-to-video/kling-3.0-turbo', { prompt: 'turbo text', settings: { duration: 15, resolution: '1080p', aspect_ratio: '1:1' } }],",
+              "  ['/image-to-video/kling-3.0-turbo', { contents: [prompt('turbo image'), first], settings: { resolution: '720p' } }],",
+              "  ['/text-to-video/kling-3.0', { prompt: 'v3 text', settings: { duration: 3, aspect_ratio: '16:9', audio: 'off' } }],",
+              "  ['/image-to-video/kling-3.0', { contents: [prompt('v3 image'), first, last, { type: 'element', element_id: '1', id: 'element_1' }, { type: 'element', element_id: '2', id: 'element_2' }, { type: 'element', element_id: '3', id: 'element_3' }], settings: { audio: 'native' } }],",
+              "  ['/omni-video/kling-3.0-omni', { contents: [prompt('v3 omni'), { type: 'refer_image', url: 'https://example.test/ref.png', id: 'image_1' }, { type: 'feature_video', url: 'https://example.test/feature.mp4', id: 'video_1' }], settings: { resolution: '1080p', audio: 'off' } }],",
+              "  ['/omni-video/kling-o1', { contents: [prompt('o1 omni'), first], settings: { duration: 10, audio: 'original' } }],",
+              "  ['/text-to-video/kling-2.6', { prompt: 'v26 text', settings: { duration: 10, resolution: '1080p', audio: 'native' } }],",
+              "  ['/image-to-video/kling-2.6', { contents: [prompt('v26 image'), first, { type: 'voice', voice_id: '891495440020668439', id: 'voice_1' }, { type: 'voice', voice_id: '2', id: 'voice_2' }], settings: { resolution: '1080p', audio: 'native' } }],",
+              "  ['/text-to-video/kling-2.5-turbo', { prompt: 'v25 text', settings: { duration: 5, resolution: '720p', aspect_ratio: '9:16' } }],",
+              "  ['/image-to-video/kling-2.5-turbo', { contents: [prompt('v25 image'), first, last], settings: { resolution: '1080p' } }]",
+              "];",
+              "pm.test('one call per create, in order, each with the named key', function () {",
+              "  pm.expect(calls.map(function (c) { return c.method + ' ' + c.path + ' ' + c.key; }), JSON.stringify(calls)).to.eql(",
+              "    want.map(function (w) { return 'POST ' + w[0] + ' kling-secret-b'; }));",
+              "});",
+              "want.forEach(function (w, i) {",
+              "  pm.test(w[0] + ' carries its inputs and settings as sent', function () {",
+              "    pm.expect(calls[i] && calls[i].body, JSON.stringify(calls[i])).to.eql(w[1]);",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{providerErrorFixtureUrl}}/__kling-calls"
+      }
+    },
+    {
+      "name": "416.41 kling GET /v1/videos/{id} - a Kling 4.0 task reports its input and billed output seconds beside the delivered length and Units (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('usage carries output_seconds, input_seconds, output_billed_seconds and vendor_cost', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.status, 'status: ' + pm.response.text()).to.eql('completed');",
+              "  pm.expect(j.usage, 'usage: ' + pm.response.text()).to.eql({ output_seconds: 5.04, output_billed_seconds: 5, input_seconds: 8.03, vendor_cost: { amount: 9, unit: 'unit' } });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-bf-api-key",
+            "value": "kling-key-b"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos/893605946402811988:kling",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos",
+            "893605946402811988:kling"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.42 [EXPECT-400] /v1/videos - 31 seconds is beyond Kling 4.0's 30 - kling/kling-4.0 (kling video contract)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('seconds is refused as caller_unsupported_parameter naming the field', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(400);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields && j.extra_fields.error_type, 'error_type: ' + pm.response.text()).to.eql('caller_unsupported_parameter');",
+              "  pm.expect(j.error && j.error.param, 'error.param: ' + pm.response.text()).to.eql('seconds');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-4.0\",\n  \"prompt\": \"a paper boat on a pond\",\n  \"seconds\": \"31\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.43 [EXPECT-400] /v1/videos - Kling 4.0 Flash renders 720p only - kling/kling-4.0-flash (kling video contract)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('resolution is refused as caller_unsupported_parameter naming the field', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(400);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields && j.extra_fields.error_type, 'error_type: ' + pm.response.text()).to.eql('caller_unsupported_parameter');",
+              "  pm.expect(j.error && j.error.param, 'error.param: ' + pm.response.text()).to.eql('resolution');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-4.0-flash\",\n  \"prompt\": \"a paper boat on a pond\",\n  \"resolution\": \"1080p\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.44 [EXPECT-400] /v1/videos - HDR at 720p is refused, Kling renders it at 1080p and 4k only - kling/kling-4.0 (kling video contract)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('dynamic_range is refused as caller_unsupported_parameter naming the field', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(400);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields && j.extra_fields.error_type, 'error_type: ' + pm.response.text()).to.eql('caller_unsupported_parameter');",
+              "  pm.expect(j.error && j.error.param, 'error.param: ' + pm.response.text()).to.eql('dynamic_range');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-4.0\",\n  \"prompt\": \"a paper boat on a pond\",\n  \"resolution\": \"720p\",\n  \"dynamic_range\": \"hdr\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.45 [EXPECT-400] /v1/videos - a reference video with audio is refused, Kling 3.0 Omni renders it silent - kling/kling-3.0-omni (kling video contract)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('audio is refused as caller_unsupported_parameter naming the field', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(400);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields && j.extra_fields.error_type, 'error_type: ' + pm.response.text()).to.eql('caller_unsupported_parameter');",
+              "  pm.expect(j.error && j.error.param, 'error.param: ' + pm.response.text()).to.eql('audio');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-3.0-omni\",\n  \"prompt\": \"a paper boat on a pond\",\n  \"reference_videos\": [\"https://example.test/feature.mp4\"],\n  \"audio\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.46 [EXPECT-400] /v1/videos - voices without audio are refused, Kling 2.6 needs audio on for a voice - kling/kling-2.6 (kling video contract)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('voices is refused as caller_unsupported_parameter naming the field', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(400);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields && j.extra_fields.error_type, 'error_type: ' + pm.response.text()).to.eql('caller_unsupported_parameter');",
+              "  pm.expect(j.error && j.error.param, 'error.param: ' + pm.response.text()).to.eql('voices');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-2.6\",\n  \"prompt\": \"a paper boat on a pond\",\n  \"input_reference\": \"https://example.test/first.png\",\n  \"voices\": [\"1\"],\n  \"resolution\": \"1080p\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      }
+    },
+    {
+      "name": "416.47 fixture hit counts prove one call per model and mode, one query, and no call for a refused request (kling video contract)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "var h = pm.response.json().data[0].hits;",
+              "var kling = {};",
+              "Object.keys(h).forEach(function (k) { if (k.indexOf('kling ') === 0) { kling[k] = h[k]; } });",
+              "var want = { 'kling GET /tasks kling-secret-b': 1 };",
+              "['/text-to-video/kling-4.0', '/image-to-video/kling-4.0', '/omni-video/kling-4.0', '/text-to-video/kling-4.0-flash', '/image-to-video/kling-4.0-flash',",
+              "  '/omni-video/kling-4.0-flash', '/text-to-video/kling-3.0-turbo', '/image-to-video/kling-3.0-turbo', '/text-to-video/kling-3.0', '/image-to-video/kling-3.0',",
+              "  '/omni-video/kling-3.0-omni', '/omni-video/kling-o1', '/text-to-video/kling-2.6', '/image-to-video/kling-2.6', '/text-to-video/kling-2.5-turbo',",
+              "  '/image-to-video/kling-2.5-turbo'].forEach(function (path) { want['kling POST ' + path + ' kling-secret-b'] = 1; });",
+              "pm.test('sixteen creates and one query, and nothing for the five refusals', function () {",
+              "  pm.expect(kling, JSON.stringify(h)).to.eql(want);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{providerErrorFixtureUrl}}/__hits"
+      }
     }
   ]
 }
