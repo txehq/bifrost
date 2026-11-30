@@ -234,18 +234,25 @@ func TestForkRowsGiveWayToUpstream(t *testing.T) {
 }
 
 // TestProxyNameRowsPriceButAreNotListed: a name only the Jimeng proxy serves is priced under the
-// provider the proxy is configured as, and is not offered as one of that provider's models, so a
-// deployment that calls BytePlus itself is not shown a name BytePlus refuses.
+// provider the proxy is configured as (TestEveryFliqModelResolvesAPrice), and is offered neither
+// as one of that provider's models nor as a base model, so a deployment that calls BytePlus itself
+// is not shown a name BytePlus refuses. The fork's rows for official ids are listed like upstream's.
 func TestProxyNameRowsPriceButAreNotListed(t *testing.T) {
 	s, _ := fliqStore(t)
+	baseModels := s.DistinctBaseModelNames()
 	for _, f := range forkRows {
 		row := f.row()
 		provider := schemas.ModelProvider(row.Provider)
 		listed := slices.Contains(s.DatasheetModelsForProvider(provider), row.Model)
 		assert.Equal(t, !f.proxyName, listed, "%s/%s listed", row.Provider, row.Model)
+		if f.proxyName {
+			assert.Equal(t, row.Model, s.BaseModelName(row.Model), "%s/%s is indexed under a base model", row.Provider, row.Model)
+		} else {
+			assert.Contains(t, baseModels, row.BaseModel, "%s/%s's base model is not listed", row.Provider, row.Model)
+		}
 	}
+	assert.NotContains(t, baseModels, "dola-seedream-5-5", "only the proxy-name rows name it in this snapshot")
 	assert.Contains(t, s.DatasheetModelsForProvider(schemas.BytePlus), "dreamina-seedance-2-5-260628", "upstream's rows are still listed")
-	assert.Equal(t, "dola-seedream-5-5", s.BaseModelName("jimeng-image-5.5"), "an unlisted row still names its base model")
 }
 
 func writeUpstreamFliqRowsSnapshot(t *testing.T, source string) {

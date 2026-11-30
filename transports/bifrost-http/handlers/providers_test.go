@@ -1850,7 +1850,9 @@ func TestListBaseModels_IncludesDeprecatedPricingRows(t *testing.T) {
 	if err := json.Unmarshal(ctx.Response.Body(), &resp); err != nil {
 		t.Fatalf("failed to unmarshal response: %v", err)
 	}
-	if resp.Total != 2 || !slices.Contains(resp.Models, "current-base") || !slices.Contains(resp.Models, "deprecated-base") {
+	// The fork's own pricing rows (datasheet forkRows) join every datasheet, so the list holds
+	// their base models too.
+	if resp.Total != len(resp.Models) || !slices.Contains(resp.Models, "current-base") || !slices.Contains(resp.Models, "deprecated-base") {
 		t.Fatalf("expected both base models, got %#v", resp)
 	}
 }
