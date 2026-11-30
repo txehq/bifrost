@@ -2291,6 +2291,69 @@ const klingEnvelope = (data) => JSON.stringify({ code: 0, message: "SUCCEED", re
 // clears them.
 const klingCalls = [];
 
+// Kling images (TXE-9122, folder 681): Image 4.0 on POST /image-generation/kling-4.0, queried by GET /tasks, and
+// the legacy POST /v1/images/generations and /v1/images/omni-image, each queried at its create path. Every
+// create is kept under its task id with the images it asked for and the Units Kling's image price table
+// (pricing/base/image, Unit view, read 2026-11-30) charges for them, so its query answers that many images and
+// that deduction. A series of "auto" makes 3. A prompt that says "risk-control" makes a task the query reports
+// failed on the platform's content risk control.
+const klingImageTasks = new Map();
+let klingImageTaskSeq = 0;
+const KLING_IMAGE_40_PATH = "/image-generation/kling-4.0";
+const KLING_IMAGE_40_UNITS = { "2k": 16, "4k": 24, "8k": 40 };
+const KLING_IMAGE_REFERENCE_UNITS = 0.8;
+const klingImageCount = (resultType, seriesAmount, n) => {
+	if (resultType === "series") return seriesAmount === "auto" ? 3 : (seriesAmount ?? 4);
+	return n ?? 1;
+};
+const klingImagePrompt = (path, body) => (path === KLING_IMAGE_40_PATH
+	? (body?.contents || []).find((c) => c.type === "prompt")?.text
+	: body?.prompt) || "";
+const klingImageCreate = (path, body) => {
+	let task;
+	if (path === KLING_IMAGE_40_PATH) {
+		const settings = body?.settings || {};
+		const count = klingImageCount(settings.result_type, settings.series_amount, settings.n);
+		const references = (body?.contents || []).filter((c) => c.type === "refer_image" || c.type === "element").length;
+		const units = references * KLING_IMAGE_REFERENCE_UNITS + count * KLING_IMAGE_40_UNITS[settings.resolution || "2k"];
+		task = { kind: "new", count, units, series: settings.result_type === "series", externalID: body?.options?.external_task_id || "" };
+	} else {
+		const count = klingImageCount(body?.result_type, body?.series_amount, body?.n);
+		let perImage = 8;
+		if (body?.model_name === "kling-v2-1" && !body?.image) perImage = 4;
+		if (body?.model_name === "kling-v3-omni" && body?.resolution === "4k") perImage = 16;
+		task = {
+			kind: path === "/v1/images/generations" ? "generations" : "omni-image", count, units: count * perImage,
+			series: body?.result_type === "series", externalID: body?.external_task_id || "",
+		};
+	}
+	task.units = Math.round(task.units * 10) / 10;
+	task.blocked = klingImagePrompt(path, body).includes("risk-control");
+	klingImageTaskSeq += 1;
+	const id = String(893605946402812000n + BigInt(klingImageTaskSeq));
+	klingImageTasks.set(id, task);
+	return id;
+};
+const klingImageLink = (id, i) => `https://kling-fixture.example.test/img/${id}/${i + 1}.png`;
+const KLING_RISK_CONTROL_MESSAGE = "The task failed because it triggered the content risk control of the platform";
+const klingImageTask = (id, task) => ({
+	id, status: task.blocked ? "failed" : "succeeded", message: task.blocked ? KLING_RISK_CONTROL_MESSAGE : "",
+	create_time: 1790000000000, update_time: 1790000012000, external_id: task.externalID,
+	outputs: task.blocked ? [] : Array.from({ length: task.count }, (_, i) => ({
+		type: "image", url: klingImageLink(id, i), watermark_url: "", ...(task.series ? { group_id: `g-${id}` } : {}),
+	})),
+	billing: task.blocked ? [] : [{ charge_type: "unit", amount: String(task.units), package_type: "image" }],
+});
+const klingLegacyImageTask = (id, task) => {
+	const images = task.blocked ? [] : Array.from({ length: task.count }, (_, i) => ({ index: i, url: klingImageLink(id, i), watermark_url: "" }));
+	return {
+		task_id: id, task_status: task.blocked ? "failed" : "succeed", task_status_msg: task.blocked ? KLING_RISK_CONTROL_MESSAGE : "",
+		task_info: { external_task_id: task.externalID }, created_at: 1790000000000, updated_at: 1790000012000,
+		final_unit_deduction: task.blocked ? "" : String(task.units), final_balance_deduction: { quota: "", list_price: "" },
+		task_result: { result_type: task.series ? "series" : "single", images: task.series ? [] : images, series_images: task.series ? images : [] },
+	};
+};
+
 // Perplexity's native /v1/responses (the Agent API), TXE-6987 (contract C5, C10). Every model outside the Sonar
 // family is served there. Its usage is the published ResponsesUsage shape: tool_calls_details.<tool>.invocation,
 // and a cost object in US dollars whose total_cost includes the tool calls. agent-usage answers with it; streamed,
@@ -2797,6 +2860,8 @@ const handleRequest = (req, res) => {
 		for (const k of Object.keys(sentBodies)) delete sentBodies[k];
 		assemblyAICalls.length = 0;
 		klingCalls.length = 0;
+		klingImageTasks.clear();
+		klingImageTaskSeq = 0;
 		resultsBoundUploaded = false;
 		mmvCalls.length = 0;
 		return send(200, {}, JSON.stringify({ data: [{ reset: true }] }));
@@ -3413,6 +3478,27 @@ const handleRequest = (req, res) => {
 				}
 				const taskID = prompt.includes("[pro-mode]") ? KLING_PRO_MODE_TASK_ID : KLING_TASK_ID;
 				return send(200, {}, klingEnvelope({ id: taskID, status: "submitted", create_time: 1781080778802, update_time: 1781080778802, external_id: body?.options?.external_task_id || "" }));
+			}
+			if (req.method === "POST" && [KLING_IMAGE_40_PATH, "/v1/images/generations", "/v1/images/omni-image"].includes(path)) {
+				if (/blocked/.test(klingImagePrompt(path, body))) {
+					return send(400, {}, JSON.stringify({ code: 1301, message: "The content you uploaded appears to violate the community guidelines", request_id: "kling-fixture-1301" }));
+				}
+				const id = klingImageCreate(path, body);
+				const task = klingImageTasks.get(id);
+				if (task.kind === "new") {
+					return send(200, {}, klingEnvelope({ id, status: "submitted", create_time: 1790000000000, update_time: 1790000000000, external_id: task.externalID }));
+				}
+				return send(200, {}, klingEnvelope({ task_id: id, task_status: "submitted", task_info: { external_task_id: task.externalID }, created_at: 1790000000000, updated_at: 1790000000000 }));
+			}
+			const legacyImageQuery = req.method === "GET" && path.match(/^\/v1\/images\/(generations|omni-image)\/([^/]+)$/);
+			if (legacyImageQuery) {
+				const task = klingImageTasks.get(legacyImageQuery[2]);
+				if (task && task.kind === legacyImageQuery[1]) return send(200, {}, klingEnvelope(klingLegacyImageTask(legacyImageQuery[2], task)));
+				return send(404, {}, JSON.stringify({ code: 1203, message: "The requested resource does not exist", request_id: "kling-fixture-1203" }));
+			}
+			if (req.method === "GET" && path === "/tasks" && klingImageTasks.get(url.searchParams.get("task_ids"))?.kind === "new") {
+				const taskID = url.searchParams.get("task_ids");
+				return send(200, {}, klingEnvelope([klingImageTask(taskID, klingImageTasks.get(taskID))]));
 			}
 			if (req.method === "GET" && path === "/tasks") {
 				const taskID = url.searchParams.get("task_ids");

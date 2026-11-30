@@ -516,7 +516,7 @@ var imageResolutionTiers = map[string]struct {
 	size   float64
 }{
 	"0.5K": {ImageResolutionTierK, 0.5}, "1K": {ImageResolutionTierK, 1}, "1.5K": {ImageResolutionTierK, 1.5},
-	"2K": {ImageResolutionTierK, 2}, "4K": {ImageResolutionTierK, 4},
+	"2K": {ImageResolutionTierK, 2}, "4K": {ImageResolutionTierK, 4}, "8K": {ImageResolutionTierK, 8},
 	"512": {ImageResolutionTierPixels, 512}, "1024": {ImageResolutionTierPixels, 1024}, "1536": {ImageResolutionTierPixels, 1536},
 }
 

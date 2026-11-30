@@ -93,8 +93,13 @@ func (provider *KlingProvider) GetProviderKey() schemas.ModelProvider {
 // delivers, so core refuses any other with caller_unsupported_parameter before a key is chosen
 // (contract C4, C7).
 func (provider *KlingProvider) SupportedUnifiedFields(requestType schemas.RequestType) ([]string, bool) {
-	if requestType == schemas.VideoGenerationRequest {
+	switch requestType {
+	case schemas.VideoGenerationRequest:
 		return klingVideoGenerationFields, true
+	case schemas.ImageGenerationTaskRequest:
+		return klingImageTaskFields, true
+	case schemas.ImageEditTaskRequest:
+		return klingImageEditTaskFields, true
 	}
 	return nil, false
 }

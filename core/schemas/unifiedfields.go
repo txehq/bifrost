@@ -290,6 +290,7 @@ var nestedPriceFields = func() []NestedPriceField {
 	imageGeneration := []RequestType{ImageGenerationRequest, ImageGenerationStreamRequest}
 	// DashScope's Wan image task creates build the same body as its sync image routes (TXE-7050).
 	dashScopeImage := []RequestType{ImageGenerationRequest, ImageEditRequest, ImageGenerationTaskRequest, ImageEditTaskRequest}
+	klingImageTask := []RequestType{ImageGenerationTaskRequest, ImageEditTaskRequest}
 	video := []RequestType{VideoGenerationRequest}
 	speech := []RequestType{SpeechRequest, SpeechStreamRequest}
 	transcription := []RequestType{TranscriptionRequest, TranscriptionStreamRequest}
@@ -318,6 +319,10 @@ var nestedPriceFields = func() []NestedPriceField {
 		{Kling, "settings.resolution", "resolution", video},
 		{Kling, "settings.aspect_ratio", "aspect_ratio", video},
 		{Kling, "settings.audio", "audio", video},
+		// Kling Image 4.0 on the image task routes (TXE-9122).
+		{Kling, "settings.n", "n", klingImageTask},
+		{Kling, "settings.resolution", "resolution", klingImageTask},
+		{Kling, "settings.aspect_ratio", "aspect_ratio", []RequestType{ImageGenerationTaskRequest}},
 		{MiniMax, "audio_setting.format", "response_format", speech},
 		{MiniMax, "voice_setting.speed", "speed", speech},
 		{MiniMax, "voice_setting.voice_id", "voice", speech},

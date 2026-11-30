@@ -594,6 +594,7 @@ var configstoreMigrationSteps = []migrationStep{
 	{IDs: []string{"add_free_input_images_column"}, run: migrationAddFreeInputImagesColumn},
 	{IDs: []string{"add_google_maps_grounding_pricing_column"}, run: migrationAddGoogleMapsGroundingPricingColumn},
 	{IDs: []string{"add_kling_video_pricing_columns"}, run: migrationAddKlingVideoPricingColumns},
+	{IDs: []string{"add_kling_image_pricing_columns"}, run: migrationAddKlingImagePricingColumns},
 }
 
 // warpLogEmbeddingColumns are the semantic-search configuration columns added
@@ -17010,6 +17011,13 @@ func migrationAddCachedAudioPricingColumns(ctx context.Context, db *gorm.DB, log
 // (fork, TXE-7362). Expand-only.
 func migrationAddGoogleMapsGroundingPricingColumn(ctx context.Context, db *gorm.DB, logger schemas.Logger) error {
 	return addPricingColumnsMigration(ctx, db, logger, "add_google_maps_grounding_pricing_column", []string{"google_maps_grounding_cost_per_query"})
+}
+
+// migrationAddKlingImagePricingColumns adds the 8K resolution tier rate and the per-image rate of
+// an image made from input images (fork, TXE-9122, Kling Image 4.0 and 2.1). Expand-only.
+func migrationAddKlingImagePricingColumns(ctx context.Context, db *gorm.DB, logger schemas.Logger) error {
+	return addPricingColumnsMigration(ctx, db, logger, "add_kling_image_pricing_columns",
+		[]string{"output_cost_per_image_8k", "output_cost_per_image_with_input_images"})
 }
 
 // addPricingColumnsMigration runs one expand-only migration that adds nullable

@@ -54,6 +54,13 @@ type BifrostImageTaskResponse struct {
 	// A provider whose create takes n, or makes several images by default, must set it.
 	BilledImages int `json:"-"`
 
+	// BilledInputImages is the number of reference inputs a create sent the vendor (images, and
+	// library elements a vendor bills as images), Bifrost's own count, never serialised (TXE-9122).
+	// The cost path prices them with input_cost_per_image (Kling Image 4.0 bills each reference)
+	// and selects output_cost_per_image_with_input_images when it is more than 0. 0 when the
+	// create sent none, or the provider does not count them.
+	BilledInputImages int `json:"-"`
+
 	// BilledParameters are the pricing dimensions a create asked for (size, quality, aspect ratio,
 	// resolution tier, steps), never serialised. Core fills them from the request on every image
 	// task create (BackfillCreateParams), as BackfillParams does for a sync image response, so the

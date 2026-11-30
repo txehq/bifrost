@@ -9070,6 +9070,94 @@ func TestCalculateCost_ImageTaskCreatePricedAtItsTier(t *testing.T) {
 	assert.InDelta(t, 0.04, s.CalculateCost(create(nil), nil), 1e-12, "no tier asked for: the 1K rate")
 }
 
+// TXE-9122: the Kling image overrides shipped in examples/pricing-overrides/kling-images.json price
+// every image task create at Kling's image pricing page, Balance view (research §4.3): Image 4.0's
+// references at $0.003 each and its outputs by tier up to 8K, 3.0 Omni's 4K apart from 1K and 2K,
+// and Image 2.1's image-to-image at twice its text-to-image rate. Kling has no datasheet row, so
+// the overrides alone price it, and no model is left unpriced.
+func TestCalculateCost_KlingImageOverridesPriceEveryVariant(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "pricing-overrides", "kling-images.json"))
+	require.NoError(t, err)
+	var overrides []configstoreTables.TablePricingOverride
+	require.NoError(t, json.Unmarshal(raw, &overrides))
+	s := testStoreWithPricing(map[string]configstoreTables.TableModelPricing{})
+	require.NoError(t, s.SetOverrides(overrides))
+
+	create := func(requestType schemas.RequestType, model, resolution string, images, inputs int) *schemas.BifrostResponse {
+		return &schemas.BifrostResponse{ImageTaskResponse: &schemas.BifrostImageTaskResponse{
+			Status:            schemas.VideoStatusQueued,
+			Data:              []schemas.TaskArtifact{},
+			BilledImages:      images,
+			BilledInputImages: inputs,
+			BilledParameters:  &schemas.ImageGenerationResponseParameters{Resolution: resolution},
+			ExtraFields: schemas.BifrostResponseExtraFields{
+				RequestType: requestType,
+				RoutingInfo: routingInfoFor(schemas.Kling, model),
+			},
+		}}
+	}
+	generation, edit := schemas.ImageGenerationTaskRequest, schemas.ImageEditTaskRequest
+	cases := []struct {
+		name        string
+		requestType schemas.RequestType
+		model       string
+		resolution  string
+		images      int
+		inputs      int
+		want        float64
+	}{
+		{"4.0 one image at its default 2K", generation, "kling-image-4.0", "2K", 1, 0, 0.063},
+		{"4.0 three at 4K with three references", generation, "kling-image-4.0", "4K", 3, 3, 3*0.094 + 3*0.003},
+		{"4.0 a series of ten at 8K", generation, "kling-image-4.0", "8K", 10, 0, 10 * 0.157},
+		{"4.0 edit with two references", edit, "kling-image-4.0", "2K", 1, 2, 0.063 + 2*0.003},
+		{"3.0 nine at 2K", generation, "kling-image-v3", "2K", 9, 0, 9 * 0.028},
+		{"3.0 image-to-image at 1K", edit, "kling-image-v3", "1K", 1, 1, 0.028},
+		{"3.0 Omni a series of nine at 4K", generation, "kling-image-v3-omni", "4K", 9, 0, 9 * 0.056},
+		{"3.0 Omni two at 2K", generation, "kling-image-v3-omni", "2K", 2, 0, 2 * 0.028},
+		{"3.0 Omni one at 1K", edit, "kling-image-v3-omni", "1K", 1, 4, 0.028},
+		{"O1 two with five references", generation, "kling-image-o1", "1K", 2, 5, 2 * 0.028},
+		{"2.1 text-to-image, three", generation, "kling-image-v2-1", "1K", 3, 0, 3 * 0.014},
+		{"2.1 image-to-image, two", generation, "kling-image-v2-1", "2K", 2, 1, 2 * 0.028},
+		{"2.1 image-to-image on the edit route", edit, "kling-image-v2-1", "1K", 1, 1, 0.028},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.InDelta(t, tc.want, s.CalculateCost(create(tc.requestType, tc.model, tc.resolution, tc.images, tc.inputs), nil), 1e-9)
+		})
+	}
+	for _, model := range []string{"kling-image-4.0", "kling-image-v3", "kling-image-v3-omni", "kling-image-o1", "kling-image-v2-1"} {
+		for _, requestType := range []schemas.RequestType{generation, edit} {
+			assert.Equal(t, Priced, s.PriceStatus(schemas.Kling, model, requestType, nil), "%s %s", model, requestType)
+		}
+	}
+}
+
+// TXE-9122: an image made from input images takes output_cost_per_image_with_input_images ahead of
+// every other per-image rate; one made from a prompt alone never does.
+func TestComputeImageOutputCost_WithInputImagesRate(t *testing.T) {
+	pricing := &configstoreTables.TableModelPricing{
+		OutputCostPerImage:                bifrost.Ptr(0.014),
+		OutputCostPerImage2K:              bifrost.Ptr(0.02),
+		OutputCostPerImageWithInputImages: bifrost.Ptr(0.028),
+	}
+	withInputs := &schemas.ImageUsage{NumInputImages: 1, OutputTokensDetails: &schemas.ImageTokenDetails{NImages: 2}}
+	promptOnly := &schemas.ImageUsage{OutputTokensDetails: &schemas.ImageTokenDetails{NImages: 2}}
+	assert.InDelta(t, 0.056, computeImageOutputCost(pricing, withInputs, 0, 0, 0, 0, imageRequestShape{resolution: "2K"}, serviceTier{}), 1e-12)
+	assert.InDelta(t, 0.04, computeImageOutputCost(pricing, promptOnly, 0, 0, 0, 0, imageRequestShape{resolution: "2K"}, serviceTier{}), 1e-12)
+	assert.InDelta(t, 0.028, computeImageOutputCost(pricing, promptOnly, 0, 0, 0, 0, imageRequestShape{}, serviceTier{}), 1e-12)
+}
+
+// TXE-9122: the 8K tier is priced by output_cost_per_image_8K, and a row that stops at 4K prices
+// an 8K request at its largest tier, as every tier above the priced ones is.
+func TestImageResolutionRate_8K(t *testing.T) {
+	withEightK := &configstoreTables.TableModelPricing{OutputCostPerImage4K: bifrost.Ptr(0.094), OutputCostPerImage8K: bifrost.Ptr(0.157)}
+	upToFourK := &configstoreTables.TableModelPricing{OutputCostPerImage4K: bifrost.Ptr(0.094)}
+	require.NotNil(t, imageResolutionRate(withEightK, "8k"))
+	assert.Equal(t, 0.157, *imageResolutionRate(withEightK, "8K"))
+	assert.Equal(t, 0.094, *imageResolutionRate(withEightK, "4K"))
+	assert.Equal(t, 0.094, *imageResolutionRate(upToFourK, "8K"))
+}
+
 // Cost path for embeddings (TXE-7081): the common token-priced case, and a
 // character-priced Vertex text embedding.
 func BenchmarkComputeEmbeddingCost(b *testing.B) {

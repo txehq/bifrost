@@ -234,6 +234,8 @@ type TableModelPricing struct {
 	OutputCostPerImage1K                                  *float64 `gorm:"default:null;column:output_cost_per_image_1k" json:"output_cost_per_image_1K,omitempty"`
 	OutputCostPerImage2K                                  *float64 `gorm:"default:null;column:output_cost_per_image_2k" json:"output_cost_per_image_2K,omitempty"`
 	OutputCostPerImage4K                                  *float64 `gorm:"default:null;column:output_cost_per_image_4k" json:"output_cost_per_image_4K,omitempty"`
+	OutputCostPerImage8K                                  *float64 `gorm:"default:null;column:output_cost_per_image_8k" json:"output_cost_per_image_8K,omitempty"`
+	OutputCostPerImageWithInputImages                     *float64 `gorm:"default:null;column:output_cost_per_image_with_input_images" json:"output_cost_per_image_with_input_images,omitempty"`
 	OutputCostPerImageRes512                              *float64 `gorm:"default:null;column:output_cost_per_image_512" json:"output_cost_per_image_512,omitempty"`
 	OutputCostPerImageRes1024                             *float64 `gorm:"default:null;column:output_cost_per_image_1024" json:"output_cost_per_image_1024,omitempty"`
 	OutputCostPerImageRes1536                             *float64 `gorm:"default:null;column:output_cost_per_image_1536" json:"output_cost_per_image_1536,omitempty"`

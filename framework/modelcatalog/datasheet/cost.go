@@ -1105,6 +1105,11 @@ func extractCostInput(result *schemas.BifrostResponse) costInput {
 			input.imageUsage = &schemas.ImageUsage{}
 		}
 		populateOutputImageCount(input.imageUsage, max(len(result.ImageTaskResponse.Data), result.ImageTaskResponse.BilledImages, 1))
+		// The reference inputs the create sent (TXE-9122): Kling Image 4.0 bills each one, and
+		// Kling Image 2.1 bills an image-to-image output at its own rate.
+		if result.ImageTaskResponse.BilledInputImages > 0 {
+			input.imageUsage.NumInputImages = result.ImageTaskResponse.BilledInputImages
+		}
 		// The size and tier the create asked for, which core keeps on it (BackfillCreateParams),
 		// pick the per-image rate as they do for a sync image.
 		if params := result.ImageTaskResponse.BilledParameters; params != nil {
@@ -2219,8 +2224,16 @@ func computeImageOutputCost(pricing *configstoreTables.TableModelPricing, imageU
 	}
 	// Most specific rate wins: size and inference steps, then joint size+quality, then the
 	// resolution tier the request named, then quality-only, then size-only, then the flat
-	// per-image rate. A row with none of them leaves the image unpriced, never $0 priced.
-	perImageRate := imageStepsRate(pricing, shape.steps, pixels)
+	// per-image rate. A row with none of them leaves the image unpriced, never $0 priced. Ahead
+	// of them all, an image made from input images on a row that prices those apart (fork,
+	// TXE-9122: Kling Image 2.1 bills image-to-image at twice its text-to-image rate).
+	var perImageRate *float64
+	if imageUsage.NumInputImages > 0 {
+		perImageRate = pricing.OutputCostPerImageWithInputImages
+	}
+	if perImageRate == nil {
+		perImageRate = imageStepsRate(pricing, shape.steps, pixels)
+	}
 	if perImageRate == nil {
 		perImageRate = imageSizeRatesForQuality(pricing, q).rateForSize(width, height, pixels)
 	}
@@ -2269,8 +2282,8 @@ func imageResolutionRate(pricing *configstoreTables.TableModelPricing, resolutio
 		return nil
 	}
 	// Each family's tiers in ascending order, with the rate the row publishes for each.
-	sizes := []float64{0.5, 1, 2, 4}
-	rates := []*float64{pricing.OutputCostPerImageHalfK, pricing.OutputCostPerImage1K, pricing.OutputCostPerImage2K, pricing.OutputCostPerImage4K}
+	sizes := []float64{0.5, 1, 2, 4, 8}
+	rates := []*float64{pricing.OutputCostPerImageHalfK, pricing.OutputCostPerImage1K, pricing.OutputCostPerImage2K, pricing.OutputCostPerImage4K, pricing.OutputCostPerImage8K}
 	if family == schemas.ImageResolutionTierPixels {
 		sizes = []float64{512, 1024, 1536}
 		rates = []*float64{pricing.OutputCostPerImageRes512, pricing.OutputCostPerImageRes1024, pricing.OutputCostPerImageRes1536}
