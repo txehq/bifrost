@@ -119,15 +119,41 @@ func CheckUnifiedFields(req *BifrostRequest, supported []string) *BifrostError {
 // CheckDeclaredUnifiedFields runs CheckUnifiedFields against what provider declares for
 // req's request type. Nil when the provider declares nothing for it.
 func CheckDeclaredUnifiedFields(provider any, req *BifrostRequest) *BifrostError {
-	declarer, ok := provider.(UnifiedFieldDeclarer)
-	if !ok || req == nil {
+	if req == nil {
 		return nil
+	}
+	declarer, ok := provider.(UnifiedFieldDeclarer)
+	if !ok {
+		return checkOptInUnifiedFields(req)
 	}
 	supported, declared := declarer.SupportedUnifiedFields(req.RequestType)
 	if !declared {
-		return nil
+		return checkOptInUnifiedFields(req)
 	}
 	return CheckUnifiedFields(req, supported)
+}
+
+// checkOptInUnifiedFields refuses the opt-in unified fields, which only a provider that declares
+// them takes (fork, TXE-9122): scene_image and style_image, Kling Image 2.1's scene and style
+// reference images, on the image generation request. A provider that declares no field list for
+// the request type would otherwise pass them on unchecked, and one whose body embeds the typed
+// parameters (OpenAI's) would send them upstream; so they are refused for every provider that
+// does not declare them, before a key is chosen. Any other request type returns at the type check.
+func checkOptInUnifiedFields(req *BifrostRequest) *BifrostError {
+	switch req.RequestType {
+	case ImageGenerationRequest, ImageGenerationStreamRequest, ImageGenerationTaskRequest:
+	default:
+		return nil
+	}
+	if req.ImageGenerationRequest == nil || req.ImageGenerationRequest.Params == nil {
+		return nil
+	}
+	if params := req.ImageGenerationRequest.Params; params.SceneImage != nil {
+		return NewUnsupportedParameterError("scene_image", "")
+	} else if params.StyleImage != nil {
+		return NewUnsupportedParameterError("style_image", "")
+	}
+	return nil
 }
 
 // priceAffectingUnifiedFields is contract C4's table of unified fields per operation,
