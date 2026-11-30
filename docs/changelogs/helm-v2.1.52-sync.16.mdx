@@ -1,0 +1,15 @@
+---
+title: "v2.1.52-sync.16"
+description: "Helm v2.1.52-sync.16 prerelease changelog - 2026-11-30"
+---
+
+<Update label="Bifrost Helm" description="v2.1.52-sync.16 (prerelease)">
+
+## Changelog
+
+Prerelease of the txehq fork for transport v2.4.0-sync.16; the stable chart stays 2.1.51 until a stable version supersedes it. Install this one with `helm install --devel` or `--version 2.1.52-sync.16`.
+
+- The chart's templates, values and values schema are unchanged from 2.1.52-sync.15, so a chart that renders today renders the same `config.json`.
+- `appVersion` is now `2.4.0-sync.16`, so an empty `image.tag` selects `v2.4.0-sync.16`. That transport serves all eight on-sale Kling video models with each one's full parameter range, and renames two Kling usage fields (`input_duration` to `input_seconds`, `output_duration` to `output_billed_seconds`). It adds the fork's own pricing rows for models the upstream datasheet lacks (Kling video, Gemini Omni Flash 1.2 video, Seedance 2.5 Flash, Seedream on the Jimeng proxy), so a virtual key with a dollar budget is no longer refused them as unpriced; it charges Gemini Omni's video input tokens; and it prices cache writes at their requested TTL on Azure, OpenRouter and Databricks. It adds one expand-only configstore migration (four nullable pricing columns), so v2.4.0-sync.15 runs on its schema. Read the transport changelog before upgrading.
+
+</Update>
