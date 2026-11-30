@@ -87,6 +87,49 @@ func TestCheckDeclaredUnifiedFields(t *testing.T) {
 	}
 }
 
+// TXE-9122: scene_image and style_image are opt-in, refused for every provider that does not
+// declare them, including one that declares no field list (OpenAI's sync image route, whose body
+// embeds the typed parameters and would send them upstream) and one that is no declarer at all.
+func TestCheckDeclaredUnifiedFieldsRefusesOptInFields(t *testing.T) {
+	scene := &ImageGenerationParameters{SceneImage: Ptr("https://example.test/s.png")}
+	style := &ImageGenerationParameters{StyleImage: Ptr("https://example.test/s.png")}
+	undeclared := declaringProvider{declares: false}
+	notDeclaring := declaringProvider{declares: true, fields: map[RequestType][]string{ImageGenerationRequest: {"n"}}}
+	for name, provider := range map[string]any{"declares nothing": undeclared, "declares other fields": notDeclaring, "no declarer": struct{}{}} {
+		for field, params := range map[string]*ImageGenerationParameters{"scene_image": scene, "style_image": style} {
+			err := CheckDeclaredUnifiedFields(provider, imageReq(params))
+			if err == nil || err.Error == nil || err.Error.Param != field || err.ExtraFields.ErrorType != ErrorTypeCallerUnsupportedParameter {
+				t.Fatalf("%s: %s gave %+v, want caller_unsupported_parameter naming it", name, field, err)
+			}
+		}
+	}
+	declaring := declaringProvider{declares: true, fields: map[RequestType][]string{ImageGenerationRequest: {"scene_image", "style_image"}}}
+	if err := CheckDeclaredUnifiedFields(declaring, imageReq(&ImageGenerationParameters{SceneImage: scene.SceneImage, StyleImage: style.StyleImage})); err != nil {
+		t.Fatalf("a provider that declares them was refused: %v", err.Error.Param)
+	}
+	// Requests without them, and request types whose parameters have no such field, pass.
+	if err := CheckDeclaredUnifiedFields(undeclared, imageReq(&ImageGenerationParameters{N: Ptr(2)})); err != nil {
+		t.Fatal("a request without opt-in fields was refused")
+	}
+	video := &BifrostRequest{RequestType: VideoGenerationRequest, VideoGenerationRequest: &BifrostVideoGenerationRequest{
+		Params: &VideoGenerationParameters{Seconds: Ptr("8")},
+	}}
+	if err := CheckDeclaredUnifiedFields(undeclared, video); err != nil {
+		t.Fatal("a video request was refused")
+	}
+}
+
+func BenchmarkCheckDeclaredUnifiedFieldsNoDeclaration(b *testing.B) {
+	req := imageReq(&ImageGenerationParameters{N: Ptr(2), Size: Ptr("1024x1024")})
+	provider := declaringProvider{declares: false}
+	b.ReportAllocs()
+	for b.Loop() {
+		if err := CheckDeclaredUnifiedFields(provider, req); err != nil {
+			b.Fatal(err.Error.Param)
+		}
+	}
+}
+
 func TestNewUnsupportedParameterErrorForOutOfRangeValue(t *testing.T) {
 	err := NewUnsupportedParameterError("duration_seconds", "duration_seconds must be between 0.5 and 30")
 	if err.IsBifrostError || *err.StatusCode != 400 || err.Error.Param != "duration_seconds" ||
