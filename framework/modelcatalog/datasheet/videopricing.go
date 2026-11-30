@@ -295,14 +295,22 @@ func (s *Store) CalculateVideoCostDetails(dims VideoPricingDimensions, provider 
 	if pricing == nil {
 		return VideoCostDetails{}
 	}
+	// A custom provider's defaults are its base provider's. The caller that knows the base sets
+	// it; otherwise the store's record of it is read, as the answer's own price reads it (fork,
+	// TXE-9110).
+	if dims.BaseProvider == "" {
+		if base, ok := s.CustomProviderBase(provider); ok {
+			dims.BaseProvider = base
+		}
+	}
 
 	// Duration is the only basis wired today. Operation-selector jobs (upscale, 3d)
 	// bill on factor or megapixels instead, and no rate for those is published to
 	// the catalog yet — so they resolve to unpriced rather than being silently
 	// billed as if they were a per-second generation of the same length.
 	// The audio flag the create captured selects a band's with-audio rate where the model has
-	// one (TXE-7306); an unstated flag takes the provider's audio default.
-	audio := VideoPricedWithAudio(provider, dims.Audio)
+	// one (TXE-7306); an unstated flag takes the rendering provider's audio default.
+	audio := VideoPricedWithAudio(dims.renderer(provider), dims.Audio)
 	band := dims.bandSize(provider, pricing, audio)
 	job := dims.job()
 	job.inputVideoRateExempt = dims.InputVideoRateExemptFor(provider)

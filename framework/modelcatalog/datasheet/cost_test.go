@@ -7685,6 +7685,18 @@ func TestKlingAnswerOnACustomProviderIsBandedAtKlingsDefaultTier(t *testing.T) {
 	}
 	assert.InDelta(t, 5*0.084, store.CalculateCost(answer(schemas.Kling), nil), 1e-9, "kling itself: Kling 3.0 silent at its 720p default")
 	assert.InDelta(t, 5*0.084, store.CalculateCost(answer(custom), nil), 1e-9, "a custom provider on kling: the same default tier")
+
+	// Settlement agrees with the answer (Codex review 6116262234 on #444): the same job settles at
+	// Kling's audio-off default whether or not the caller named the base provider.
+	seconds := 5
+	for name, dims := range map[string]VideoPricingDimensions{
+		"base named by the caller": {Model: "kling-3.0", Seconds: &seconds, OutputCount: 1, BaseProvider: schemas.Kling},
+		"base read from the store": {Model: "kling-3.0", Seconds: &seconds, OutputCount: 1},
+	} {
+		details := store.CalculateVideoCostDetails(dims, custom, nil)
+		require.True(t, details.Priced, name)
+		assert.InDelta(t, 5*0.084, details.Cost, 1e-9, name)
+	}
 }
 
 func TestKlingPricingDimensions(t *testing.T) {
