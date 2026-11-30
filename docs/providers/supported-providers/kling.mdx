@@ -1,6 +1,6 @@
 ---
 title: "Kling"
-description: "Kuaishou Kling conversion guide for video generation on the Kling international site: Kling 4.0, 4.0 Flash, 3.0 Turbo, 3.0, 3.0 Omni, O1, 2.6 and 2.5 Turbo"
+description: "Kuaishou Kling conversion guide for video generation (Kling 4.0, 4.0 Flash, 3.0 Turbo, 3.0, 3.0 Omni, O1, 2.6 and 2.5 Turbo) and image tasks (Kling Image 4.0, 3.0, 3.0 Omni, O1 and 2.1) on the Kling international site"
 icon: "k"
 ---
 
@@ -27,6 +27,9 @@ Source: Kling's API reference, [kling.ai/document-api](https://kling.ai/document
 | Video Download | ✅ | `GET /tasks?task_ids=`, then the result link |
 | Video Cancel | ❌ (`provider_cancel_unsupported`) | - |
 | Video Delete, Edit, Remix | ❌ | - |
+| Image Generation Task, Image Edit Task | ✅ | `POST /image-generation/kling-4.0`, `POST /v1/images/generations`, `POST /v1/images/omni-image` (see [Image generation](#image-generation)) |
+| Image Task Retrieve | ✅ | `GET /tasks?task_ids=`, `GET /v1/images/generations/{id}`, `GET /v1/images/omni-image/{id}` |
+| Image Task Cancel | ❌ (`provider_cancel_unsupported`) | - |
 | Everything else | ❌ | - |
 
 ### Models
@@ -194,3 +197,49 @@ Usage holds only what Kling reported. A deduction from a cash balance (`charge_t
 | 200 from a create with no task id | `502`, `error_type` `provider_empty_result` |
 
 With `x-bf-send-back-raw-response: true`, Kling's body is in `extra_fields.raw_response` on errors as well as on success.
+
+## Image generation
+
+Kling makes images only as tasks, so the five image models on sale are served on the image task routes: `POST /v1/images/generations/tasks` (and `POST /v1/images/edits/tasks`, whose images are the reference images), queried by `GET /v1/images/tasks/{id}`. The synchronous image routes answer `unsupported_operation`. Kling serves Image 4.0 on its new API and the other four only on its legacy API; both take the API key as a bearer token.
+
+| Model | Kling model | Create path | `resolution` | `n` | Series (`series_amount`) | `aspect_ratio` | Reference images | Elements |
+|-------|-------------|-------------|--------------|-----|--------------------------|----------------|------------------|----------|
+| `kling-image-4.0` | `kling-4.0` | `/image-generation/kling-4.0` | `2K` (default), `4K`, `8K` | 1 to 9 | 2 to 10, or `auto` | `16:9`, `9:16`, `1:1`, `4:3`, `3:4`, `3:2`, `2:3`, `21:9`, `auto` | up to 10 with the elements | yes |
+| `kling-image-v3` | `kling-v3` | `/v1/images/generations` | `1K` (default), `2K` | 1 to 9 | no | the same without `auto` | 1 | yes |
+| `kling-image-v2-1` | `kling-v2-1` | `/v1/images/generations` | `1K` (default), `2K` | 1 to 9 | no | the same without `auto` | 1 | no |
+| `kling-image-o1` | `kling-image-o1` | `/v1/images/omni-image` | `1K` (default), `2K` | 1 to 9 | no | with `auto` | up to 10 with the elements | yes |
+| `kling-image-v3-omni` | `kling-v3-omni` | `/v1/images/omni-image` | `1K` (default), `2K`, `4K` | 1 to 9 | 2 to 9, or `auto` | with `auto` | up to 10 with the elements | yes |
+
+### Request conversion
+
+| Bifrost field | Kling field |
+|---------------|-------------|
+| `prompt` | `contents[{type: "prompt"}]` (Image 4.0), `prompt` (legacy) |
+| `input_images`, or the edit's `images` | `contents[{type: "refer_image", id: "image_N"}]`, `image` (generations), `image_list` (omni-image) |
+| `n`, `resolution` (in Kling's spelling, `8K` is `8k`), `aspect_ratio` | `settings.*` (Image 4.0), top-level fields (legacy) |
+| `negative_prompt` | `negative_prompt` (Images 3.0 and 2.1, without a reference image) |
+| `client_reference_id`, `callback_url` | `options.external_task_id`, `options.callback_url` (Image 4.0); `external_task_id`, `callback_url` (legacy) |
+| extra `result_type` (`single`, `series`), `series_amount` | `result_type`, `series_amount` |
+| extra `element_ids` (a list of element id strings) | `contents[{type: "element", id: "element_N"}]` (Image 4.0), `element_list` (legacy, decimal ids) |
+| extra `image_reference` (`subject`, `face`) | `image_reference` (Images 3.0 and 2.1, with a reference image) |
+| extra `image_fidelity`, `human_fidelity` (0 to 1) | the same fields (Image 2.1; `human_fidelity` with `image_reference: "subject"`) |
+| extra `watermark` (`true`, `false`) | `watermark_info.enabled` |
+
+On Image 4.0 the prompt names the reference images `@image_1`, `@image_2`, … and the elements `@element_1`, … in the order they were sent; the omni-image endpoint names them `<<<image_1>>>` by the same order. A value a model does not take (8K on Image 3.0, a series on O1, `n` on a series, an eleventh reference, `seed`, `response_format` other than `url`, any other extra param) is refused with `400` `caller_unsupported_parameter` naming it, before any call to Kling. A name not in the table is `400` `caller_model_unknown`.
+
+### The image task object
+
+The task id is `{Kling task id}|{model}|{images asked for}`, URL-encoded, with the `:kling` suffix: Kling's legacy tasks are queried at their model's create path, so the id carries the model. A query of Image 4.0 is `GET /tasks?task_ids=`; a legacy query is `GET /v1/images/{generations|omni-image}/{id}`.
+
+| Kling field | Bifrost field |
+|-------------|---------------|
+| `status` (`submitted`, `processing`, `succeeded`, `failed`), legacy `task_status` (`succeed` for a finished task) | `status` (`queued`, `in_progress`, `completed`, `failed`) and `provider_status` verbatim |
+| the image `outputs[]`, legacy `task_result.images[]` and `series_images[]` in index order | `data[]` as `{type: "url", url, content_type}` |
+| `update_time` of a finished task | `completed_at`, and `expires_at` 30 days later |
+| the delivered images | `usage.output_images` |
+| `billing[]` records with `charge_type: "unit"`, summed; legacy `final_unit_deduction` | `usage.vendor_cost{amount, unit: "unit"}` |
+| a failed task whose message names the platform's content risk control | `content_filter{filtered_count: <images asked for>, reasons: [message]}` |
+
+### Pricing
+
+Kling has no row in the datasheet. [`examples/pricing-overrides/kling-images.json`](https://github.com/txehq/bifrost/blob/main/examples/pricing-overrides/kling-images.json) holds the five models' prices as `governance.pricing_overrides` entries, at Kling's image pricing page in the Balance view (2026-11-30): Image 4.0 $0.003 per reference image or element and $0.063, $0.094 and $0.157 per output image at 2K, 4K and 8K; Image 3.0 and O1 $0.028; Image 3.0 Omni $0.028 at 1K and 2K and $0.056 at 4K; Image 2.1 $0.014, and $0.028 an image made from a reference image. A create is billed for the images it asks for (`n`, or `series_amount`, `auto` at the model's largest series), at the resolution it asks for or the model's default.

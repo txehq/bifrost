@@ -487,9 +487,16 @@ type Options struct {
 	OutputCostPerImage1K      *float64 `json:"output_cost_per_image_1K,omitempty"`
 	OutputCostPerImage2K      *float64 `json:"output_cost_per_image_2K,omitempty"`
 	OutputCostPerImage4K      *float64 `json:"output_cost_per_image_4K,omitempty"`
+	OutputCostPerImage8K      *float64 `json:"output_cost_per_image_8K,omitempty"` // fork (TXE-9122): Kling Image 4.0
 	OutputCostPerImageRes512  *float64 `json:"output_cost_per_image_512,omitempty"`
 	OutputCostPerImageRes1024 *float64 `json:"output_cost_per_image_1024,omitempty"`
 	OutputCostPerImageRes1536 *float64 `json:"output_cost_per_image_1536,omitempty"`
+
+	// Costs - Image, with input images (fork, TXE-9122). A vendor that bills an image made from
+	// reference images at its own output rate (Kling Image 2.1's image-to-image) sets this one;
+	// it prices every output image of a request that sent one or more input images, ahead of
+	// every other per-image rate.
+	OutputCostPerImageWithInputImages *float64 `json:"output_cost_per_image_with_input_images,omitempty"`
 
 	// Costs - Image, inference steps (fork, TXE-7356). Bedrock's Stable Diffusion XL prices
 	// an image by size and by whether it ran 50 or fewer steps (_50_steps) or more
@@ -1336,6 +1343,8 @@ func convertEntryToTablePricing(modelKey string, entry Entry) configstoreTables.
 		OutputCostPerImage1K:                                  entry.OutputCostPerImage1K,
 		OutputCostPerImage2K:                                  entry.OutputCostPerImage2K,
 		OutputCostPerImage4K:                                  entry.OutputCostPerImage4K,
+		OutputCostPerImage8K:                                  entry.OutputCostPerImage8K,
+		OutputCostPerImageWithInputImages:                     entry.OutputCostPerImageWithInputImages,
 		OutputCostPerImageRes512:                              entry.OutputCostPerImageRes512,
 		OutputCostPerImageRes1024:                             entry.OutputCostPerImageRes1024,
 		OutputCostPerImageRes1536:                             entry.OutputCostPerImageRes1536,
@@ -1621,6 +1630,8 @@ func convertTablePricingToEntry(pricing *configstoreTables.TableModelPricing) *E
 		OutputCostPerImage1K:                                  pricing.OutputCostPerImage1K,
 		OutputCostPerImage2K:                                  pricing.OutputCostPerImage2K,
 		OutputCostPerImage4K:                                  pricing.OutputCostPerImage4K,
+		OutputCostPerImage8K:                                  pricing.OutputCostPerImage8K,
+		OutputCostPerImageWithInputImages:                     pricing.OutputCostPerImageWithInputImages,
 		OutputCostPerImageRes512:                              pricing.OutputCostPerImageRes512,
 		OutputCostPerImageRes1024:                             pricing.OutputCostPerImageRes1024,
 		OutputCostPerImageRes1536:                             pricing.OutputCostPerImageRes1536,

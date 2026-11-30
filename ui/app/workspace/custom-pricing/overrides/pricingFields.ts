@@ -1260,6 +1260,13 @@ export const PRICING_FIELDS = [
 	{ key: "output_cost_per_image_1K", label: "Output / image (1K resolution)", group: "image", requestTypeGroups: ["image"] },
 	{ key: "output_cost_per_image_2K", label: "Output / image (2K resolution)", group: "image", requestTypeGroups: ["image"] },
 	{ key: "output_cost_per_image_4K", label: "Output / image (4K resolution)", group: "image", requestTypeGroups: ["image"] },
+	{ key: "output_cost_per_image_8K", label: "Output / image (8K resolution)", group: "image", requestTypeGroups: ["image"] },
+	{
+		key: "output_cost_per_image_with_input_images",
+		label: "Output / image with input images",
+		group: "image",
+		requestTypeGroups: ["image"],
+	},
 	{ key: "output_cost_per_image_512", label: "Output / image (512 resolution)", group: "image", requestTypeGroups: ["image"] },
 	{ key: "output_cost_per_image_1024", label: "Output / image (1024 resolution)", group: "image", requestTypeGroups: ["image"] },
 	{ key: "output_cost_per_image_1536", label: "Output / image (1536 resolution)", group: "image", requestTypeGroups: ["image"] },

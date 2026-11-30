@@ -1,0 +1,1609 @@
+{
+  "name": "681. Kling images on the image task routes: every model, single, series, 8K and references, Units as vendor_cost (kling images)",
+  "description": "Pins TXE-9122 on the image task routes. Local fixture regression, no live provider calls: start tests/e2e/api/runners/provider-error-fixture.mjs, start an isolated gateway on tests/e2e/api/provider_config/provider-error-fixture.config.json and run with providerErrorFixture=1; every case that needs the fixture is skipped otherwise. The config points the kling provider at the fixture, which answers Kling Image 4.0's create (POST /image-generation/kling-4.0) and its query (GET /tasks?task_ids=), and the legacy creates (POST /v1/images/generations, /v1/images/omni-image) and their queries at the create path, with the images each create asked for and the Units Kling's image price table charges for them. Rows 2 to 21 create and query a task on each of the five models: Image 4.0 single images at 8K with two reference images and an element, a series of five at 4K and a series of auto; Image 3.0 at 2K with a negative prompt and an element, and with a subject reference on the edit route; Image 3.0 Omni a series of four at 4K with two references, and two single images; Image O1 with references and an element; Image 2.1 text-to-image and image-to-image with both fidelities. Each create returns a queued image.task whose id carries the model and the images asked for (a series of auto at the model's largest, 10); each query returns the delivered images as links, expires_at 30 days after completion, output_images and Kling's Units as vendor_cost. Row 22 reads the bodies Kling received. Rows 23 to 26 are refused before any upstream call: 8K on Image 3.0, a series on O1, an extra param Kling has no field for, a name that is not one of the five. Row 27 is Kling's content security block (code 1301); rows 28 and 29 a task its risk control failed, with content_filter for every image asked for. Row 30 is the cancel route: Kling has no cancel API. Row 31 reads the fixture: one call per create and per query, none from a refused request. Before the change every Kling image route answered unsupported_operation.",
+  "item": [
+    {
+      "name": "681.1 reset the fixture's counters (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the fixture reset its counters', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().data[0].reset).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{providerErrorFixtureUrl}}/__reset",
+          "host": [
+            "{{providerErrorFixtureUrl}}"
+          ],
+          "path": [
+            "__reset"
+          ]
+        }
+      }
+    },
+    {
+      "name": "681.2 kling/kling-image-4.0 POST /v1/images/generations/tasks - single images at 8K with two references and an element (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the create returns a queued image task whose id carries the model and the two images asked for', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.object).to.eql('image.task');",
+              "  pm.expect(j.status).to.eql('queued');",
+              "  pm.expect(j.provider_status).to.eql('submitted');",
+              "  pm.expect(j.model).to.eql('kling-image-4.0');",
+              "  pm.expect(j.id).to.eql('893605946402812001%7Ckling-image-4.0%7C2:kling');",
+              "  pm.expect(j.data).to.eql([]);",
+              "  pm.expect(j.usage, 'Kling reports nothing at submission').to.eql(undefined);",
+              "  pm.collectionVariables.set('klingImage40SingleId', j.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-4.0\",\n  \"prompt\": \"a lighthouse at dusk in the style of @image_1, wearing the coat of @image_2 and @element_1\",\n  \"n\": 2,\n  \"resolution\": \"8K\",\n  \"aspect_ratio\": \"21:9\",\n  \"input_images\": [\"https://example.test/style.png\", \"https://example.test/coat.png\"],\n  \"element_ids\": [\"el-681\"],\n  \"watermark\": false,\n  \"client_reference_id\": \"tk_681_single\",\n  \"callback_url\": \"https://hooks.example.test/v/tk_681_single\"\n}"
+        }
+      }
+    },
+    {
+      "name": "681.3 kling GET /v1/images/tasks/{id} - Image 4.0 is queried by task id: two 8K images, Units for the images and the three references (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the task is completed with both links, their expiry, the image count and Kling\\'s Units', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.id).to.eql(pm.collectionVariables.get('klingImage40SingleId'));",
+              "  pm.expect(j.status).to.eql('completed');",
+              "  pm.expect(j.provider_status).to.eql('succeeded');",
+              "  pm.expect(j.data).to.eql([",
+              "    { type: 'url', url: 'https://kling-fixture.example.test/img/893605946402812001/1.png', content_type: 'image/png' },",
+              "    { type: 'url', url: 'https://kling-fixture.example.test/img/893605946402812001/2.png', content_type: 'image/png' }",
+              "  ]);",
+              "  pm.expect(j.completed_at).to.eql(1790000012);",
+              "  pm.expect(j.expires_at, 'Kling keeps a result 30 days').to.eql(1792592012);",
+              "  pm.expect(j.usage).to.eql({ output_images: 2, vendor_cost: { amount: 82.4, unit: 'unit' } });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/tasks/{{klingImage40SingleId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "tasks",
+            "{{klingImage40SingleId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "681.4 kling/kling-image-4.0 POST /v1/images/generations/tasks - a series of five at 4K (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the series create is queued and carries its five images', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.status).to.eql('queued');",
+              "  pm.expect(j.id).to.eql('893605946402812002%7Ckling-image-4.0%7C5:kling');",
+              "  pm.collectionVariables.set('klingImage40SeriesId', j.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-4.0\",\n  \"prompt\": \"the same garden through five seasons\",\n  \"resolution\": \"4K\",\n  \"result_type\": \"series\",\n  \"series_amount\": 5\n}"
+        }
+      }
+    },
+    {
+      "name": "681.5 kling GET /v1/images/tasks/{id} - the series' five images in order, 24 Units each (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the series is five images in their order, with Kling\\'s Units', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.status).to.eql('completed');",
+              "  pm.expect(j.data.map(function (a) { return a.url; })).to.eql([1, 2, 3, 4, 5].map(function (i) {",
+              "    return 'https://kling-fixture.example.test/img/893605946402812002/' + i + '.png';",
+              "  }));",
+              "  pm.expect(j.usage).to.eql({ output_images: 5, vendor_cost: { amount: 120, unit: 'unit' } });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/tasks/{{klingImage40SeriesId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "tasks",
+            "{{klingImage40SeriesId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "681.6 kling/kling-image-4.0 POST /v1/images/generations/tasks - a series of auto is asked for at the largest series, ten (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('a series Kling sizes itself carries the largest count, 10', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.id).to.eql('893605946402812003%7Ckling-image-4.0%7C10:kling');",
+              "  pm.collectionVariables.set('klingImage40AutoId', j.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-4.0\",\n  \"prompt\": \"a short story of a fox finding a lantern\",\n  \"result_type\": \"series\",\n  \"series_amount\": \"auto\"\n}"
+        }
+      }
+    },
+    {
+      "name": "681.7 kling GET /v1/images/tasks/{id} - the auto series delivered three images at the default 2K (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the delivered count and Units are what Kling made', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.data.length).to.eql(3);",
+              "  pm.expect(j.usage).to.eql({ output_images: 3, vendor_cost: { amount: 48, unit: 'unit' } });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/tasks/{{klingImage40AutoId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "tasks",
+            "{{klingImage40AutoId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "681.8 kling/kling-image-v3 POST /v1/images/generations/tasks - three images at 2K with a negative prompt and an element (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the legacy create returns a queued task', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.status).to.eql('queued');",
+              "  pm.expect(j.id).to.eql('893605946402812004%7Ckling-image-v3%7C3:kling');",
+              "  pm.expect(j.created_at).to.eql(1790000000);",
+              "  pm.collectionVariables.set('klingImageV3Id', j.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-v3\",\n  \"prompt\": \"a paper boat on a rainy street\",\n  \"negative_prompt\": \"blurry\",\n  \"n\": 3,\n  \"resolution\": \"2K\",\n  \"aspect_ratio\": \"3:2\",\n  \"element_ids\": [\"160\"]\n}"
+        }
+      }
+    },
+    {
+      "name": "681.9 kling GET /v1/images/tasks/{id} - a legacy generations task is queried at its create path (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the legacy succeed is completed with the images and final_unit_deduction', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.status).to.eql('completed');",
+              "  pm.expect(j.provider_status).to.eql('succeed');",
+              "  pm.expect(j.data.length).to.eql(3);",
+              "  pm.expect(j.expires_at).to.eql(1792592012);",
+              "  pm.expect(j.usage).to.eql({ output_images: 3, vendor_cost: { amount: 24, unit: 'unit' } });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/tasks/{{klingImageV3Id}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "tasks",
+            "{{klingImageV3Id}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "681.10 kling/kling-image-v3 POST /v1/images/edits/tasks - a subject reference image (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the edit route creates the task with the image as its reference', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.id).to.eql('893605946402812005%7Ckling-image-v3%7C1:kling');",
+              "  pm.collectionVariables.set('klingImageV3EditId', j.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/edits/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "edits",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-v3\",\n  \"prompt\": \"the same dog as a watercolor\",\n  \"images\": [\n    {\n      \"url\": \"https://example.test/dog.png\"\n    }\n  ],\n  \"image_reference\": \"subject\"\n}"
+        }
+      }
+    },
+    {
+      "name": "681.11 kling GET /v1/images/tasks/{id} - the image-to-image task delivered one image (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('one image, 8 Units', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.status).to.eql('completed');",
+              "  pm.expect(j.usage).to.eql({ output_images: 1, vendor_cost: { amount: 8, unit: 'unit' } });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/tasks/{{klingImageV3EditId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "tasks",
+            "{{klingImageV3EditId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "681.12 kling/kling-image-v3-omni POST /v1/images/generations/tasks - a series of four at 4K with two references (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the omni-image series create is queued and carries its four images', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.id).to.eql('893605946402812006%7Ckling-image-v3-omni%7C4:kling');",
+              "  pm.collectionVariables.set('klingImageV3OmniSeriesId', j.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-v3-omni\",\n  \"prompt\": \"a comic strip of <<<image_1>>> meeting <<<image_2>>>\",\n  \"resolution\": \"4K\",\n  \"aspect_ratio\": \"auto\",\n  \"input_images\": [\"https://example.test/a.png\", \"https://example.test/b.png\"],\n  \"result_type\": \"series\",\n  \"series_amount\": 4\n}"
+        }
+      }
+    },
+    {
+      "name": "681.13 kling GET /v1/images/tasks/{id} - the 3.0 Omni series is queried at the omni-image path, 16 Units an image at 4K (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('series_images are the artifacts, in order', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.data.map(function (a) { return a.url; })).to.eql([1, 2, 3, 4].map(function (i) {",
+              "    return 'https://kling-fixture.example.test/img/893605946402812006/' + i + '.png';",
+              "  }));",
+              "  pm.expect(j.usage).to.eql({ output_images: 4, vendor_cost: { amount: 64, unit: 'unit' } });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/tasks/{{klingImageV3OmniSeriesId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "tasks",
+            "{{klingImageV3OmniSeriesId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "681.14 kling/kling-image-v3-omni POST /v1/images/generations/tasks - two single images at 2K (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the create carries its two images', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.id).to.eql('893605946402812007%7Ckling-image-v3-omni%7C2:kling');",
+              "  pm.collectionVariables.set('klingImageV3OmniSingleId', j.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-v3-omni\",\n  \"prompt\": \"a teapot made of glass\",\n  \"n\": 2,\n  \"resolution\": \"2K\"\n}"
+        }
+      }
+    },
+    {
+      "name": "681.15 kling GET /v1/images/tasks/{id} - two 2K images, 8 Units each (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('two images, 16 Units', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().usage).to.eql({ output_images: 2, vendor_cost: { amount: 16, unit: 'unit' } });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/tasks/{{klingImageV3OmniSingleId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "tasks",
+            "{{klingImageV3OmniSingleId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "681.16 kling/kling-image-o1 POST /v1/images/generations/tasks - two references and an element (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the O1 create is queued', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.id).to.eql('893605946402812008%7Ckling-image-o1%7C1:kling');",
+              "  pm.collectionVariables.set('klingImageO1Id', j.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-o1\",\n  \"prompt\": \"merge <<<image_1>>> and <<<image_2>>> into one portrait\",\n  \"resolution\": \"2K\",\n  \"aspect_ratio\": \"1:1\",\n  \"input_images\": [\"https://example.test/a.png\", \"https://example.test/b.png\"],\n  \"element_ids\": [\"160\"]\n}"
+        }
+      }
+    },
+    {
+      "name": "681.17 kling GET /v1/images/tasks/{id} - the O1 task delivered one image (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('one image, 8 Units: O1 does not bill its references', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().usage).to.eql({ output_images: 1, vendor_cost: { amount: 8, unit: 'unit' } });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/tasks/{{klingImageO1Id}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "tasks",
+            "{{klingImageO1Id}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "681.18 kling/kling-image-v2-1 POST /v1/images/generations/tasks - two text-to-image images at 1K (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the 2.1 create is queued', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.id).to.eql('893605946402812009%7Ckling-image-v2-1%7C2:kling');",
+              "  pm.collectionVariables.set('klingImageV21TextId', j.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-v2-1\",\n  \"prompt\": \"a bowl of lemons on a blue table\",\n  \"n\": 2,\n  \"resolution\": \"1K\"\n}"
+        }
+      }
+    },
+    {
+      "name": "681.19 kling GET /v1/images/tasks/{id} - 2.1 text-to-image, 4 Units an image (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('two images, 8 Units', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().usage).to.eql({ output_images: 2, vendor_cost: { amount: 8, unit: 'unit' } });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/tasks/{{klingImageV21TextId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "tasks",
+            "{{klingImageV21TextId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "681.20 kling/kling-image-v2-1 POST /v1/images/generations/tasks - image-to-image with a subject reference and both fidelities (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the 2.1 image-to-image create is queued', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.id).to.eql('893605946402812010%7Ckling-image-v2-1%7C1:kling');",
+              "  pm.collectionVariables.set('klingImageV21ImageId', j.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-v2-1\",\n  \"prompt\": \"the same person as an astronaut\",\n  \"input_images\": [\"https://example.test/portrait.png\"],\n  \"image_reference\": \"subject\",\n  \"image_fidelity\": 0.6,\n  \"human_fidelity\": 0.4\n}"
+        }
+      }
+    },
+    {
+      "name": "681.21 kling GET /v1/images/tasks/{id} - 2.1 image-to-image, 8 Units an image (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('one image, 8 Units', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().usage).to.eql({ output_images: 1, vendor_cost: { amount: 8, unit: 'unit' } });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/tasks/{{klingImageV21ImageId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "tasks",
+            "{{klingImageV21ImageId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "681.22 the creates reached each model's path with the fields as sent, and each query its API's path (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "var calls = pm.response.json().data[0].calls;",
+              "var creates = calls.filter(function (c) { return c.method === 'POST'; });",
+              "var queries = calls.filter(function (c) { return c.method === 'GET'; });",
+              "pm.test('ten creates and ten queries, each with a kling key as the Bearer token', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(creates.length, JSON.stringify(calls)).to.eql(10);",
+              "  pm.expect(queries.length, JSON.stringify(calls)).to.eql(10);",
+              "  calls.forEach(function (c) { pm.expect(c.key).to.match(/^kling-secret-[ab]$/); });",
+              "});",
+              "pm.test('each create went to its model\\'s path', function () {",
+              "  pm.expect(creates.map(function (c) { return c.path; })).to.eql([",
+              "    '/image-generation/kling-4.0', '/image-generation/kling-4.0', '/image-generation/kling-4.0',",
+              "    '/v1/images/generations', '/v1/images/generations',",
+              "    '/v1/images/omni-image', '/v1/images/omni-image', '/v1/images/omni-image',",
+              "    '/v1/images/generations', '/v1/images/generations'",
+              "  ]);",
+              "});",
+              "pm.test('each query went to its API\\'s path', function () {",
+              "  pm.expect(queries[0].path + '?' + queries[0].query).to.eql('/tasks?task_ids=893605946402812001');",
+              "  pm.expect(queries[3].path).to.eql('/v1/images/generations/893605946402812004');",
+              "  pm.expect(queries[5].path).to.eql('/v1/images/omni-image/893605946402812006');",
+              "});",
+              "pm.test('Image 4.0: contents with named references, settings and options as sent', function () {",
+              "  pm.expect(creates[0].body, JSON.stringify(creates[0].body)).to.eql({",
+              "    contents: [",
+              "      { type: 'prompt', text: 'a lighthouse at dusk in the style of @image_1, wearing the coat of @image_2 and @element_1' },",
+              "      { type: 'refer_image', url: 'https://example.test/style.png', id: 'image_1' },",
+              "      { type: 'refer_image', url: 'https://example.test/coat.png', id: 'image_2' },",
+              "      { type: 'element', element_id: 'el-681', id: 'element_1' }",
+              "    ],",
+              "    settings: { n: 2, resolution: '8k', aspect_ratio: '21:9' },",
+              "    options: { callback_url: 'https://hooks.example.test/v/tk_681_single', external_task_id: 'tk_681_single', watermark_info: { enabled: false } }",
+              "  });",
+              "  pm.expect(creates[1].body.settings).to.eql({ result_type: 'series', series_amount: 5, resolution: '4k' });",
+              "  pm.expect(creates[2].body.settings).to.eql({ result_type: 'series', series_amount: 'auto' });",
+              "});",
+              "pm.test('legacy generations: model_name and each documented field', function () {",
+              "  pm.expect(creates[3].body).to.eql({ model_name: 'kling-v3', prompt: 'a paper boat on a rainy street', negative_prompt: 'blurry', element_list: [{ element_id: 160 }], resolution: '2k', n: 3, aspect_ratio: '3:2' });",
+              "  pm.expect(creates[4].body).to.eql({ model_name: 'kling-v3', prompt: 'the same dog as a watercolor', image: 'https://example.test/dog.png', image_reference: 'subject' });",
+              "  pm.expect(creates[8].body).to.eql({ model_name: 'kling-v2-1', prompt: 'a bowl of lemons on a blue table', resolution: '1k', n: 2 });",
+              "  pm.expect(creates[9].body).to.eql({ model_name: 'kling-v2-1', prompt: 'the same person as an astronaut', image: 'https://example.test/portrait.png', image_reference: 'subject', image_fidelity: 0.6, human_fidelity: 0.4 });",
+              "});",
+              "pm.test('legacy omni-image: image_list, element_list and the series', function () {",
+              "  pm.expect(creates[5].body).to.eql({",
+              "    model_name: 'kling-v3-omni', prompt: 'a comic strip of <<<image_1>>> meeting <<<image_2>>>',",
+              "    image_list: [{ image: 'https://example.test/a.png' }, { image: 'https://example.test/b.png' }],",
+              "    resolution: '4k', result_type: 'series', series_amount: 4, aspect_ratio: 'auto'",
+              "  });",
+              "  pm.expect(creates[6].body).to.eql({ model_name: 'kling-v3-omni', prompt: 'a teapot made of glass', resolution: '2k', n: 2 });",
+              "  pm.expect(creates[7].body).to.eql({",
+              "    model_name: 'kling-image-o1', prompt: 'merge <<<image_1>>> and <<<image_2>>> into one portrait',",
+              "    image_list: [{ image: 'https://example.test/a.png' }, { image: 'https://example.test/b.png' }],",
+              "    element_list: [{ element_id: 160 }], resolution: '2k', aspect_ratio: '1:1'",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{providerErrorFixtureUrl}}/__kling-calls",
+          "host": [
+            "{{providerErrorFixtureUrl}}"
+          ],
+          "path": [
+            "__kling-calls"
+          ]
+        }
+      }
+    },
+    {
+      "name": "681.23 [EXPECT-400] /v1/images/generations/tasks - 8K is refused on a model that makes 1K and 2K - kling/kling-image-v3 (kling images)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('resolution is refused as caller_unsupported_parameter naming the field', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(400);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields && j.extra_fields.error_type, 'error_type: ' + pm.response.text()).to.eql('caller_unsupported_parameter');",
+              "  pm.expect(j.error && j.error.param, 'error.param: ' + pm.response.text()).to.eql('resolution');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-v3\",\n  \"prompt\": \"a paper boat on a rainy street\",\n  \"resolution\": \"8K\"\n}"
+        }
+      }
+    },
+    {
+      "name": "681.24 [EXPECT-400] /v1/images/generations/tasks - a series is refused on a model that makes none - kling/kling-image-o1 (kling images)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('result_type is refused as caller_unsupported_parameter naming the field', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(400);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields && j.extra_fields.error_type, 'error_type: ' + pm.response.text()).to.eql('caller_unsupported_parameter');",
+              "  pm.expect(j.error && j.error.param, 'error.param: ' + pm.response.text()).to.eql('result_type');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-o1\",\n  \"prompt\": \"four views of one chair\",\n  \"result_type\": \"series\",\n  \"series_amount\": 4\n}"
+        }
+      }
+    },
+    {
+      "name": "681.25 [EXPECT-400] /v1/images/generations/tasks - an extra param Kling has no field for is refused, not sent - kling/kling-image-4.0 (kling images)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('cfg_scale is refused as caller_unsupported_parameter naming the field', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(400);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields && j.extra_fields.error_type, 'error_type: ' + pm.response.text()).to.eql('caller_unsupported_parameter');",
+              "  pm.expect(j.error && j.error.param, 'error.param: ' + pm.response.text()).to.eql('cfg_scale');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-4.0\",\n  \"prompt\": \"a lighthouse at dusk\",\n  \"cfg_scale\": 7\n}"
+        }
+      }
+    },
+    {
+      "name": "681.26 [EXPECT-400] /v1/images/generations/tasks - a name that is not one of the five image models is caller_model_unknown - kling/kling-image-5.0 (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the model is refused as caller_model_unknown', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(400);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields && j.extra_fields.error_type, 'error_type: ' + pm.response.text()).to.eql('caller_model_unknown');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-api-key",
+            "value": "kling-key-a"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-5.0\",\n  \"prompt\": \"a lighthouse at dusk\"\n}"
+        }
+      }
+    },
+    {
+      "name": "681.27 [EXPECT-400] /v1/images/generations/tasks - Kling's content security block (code 1301) is caller_content_filtered with the vendor's code - kling/kling-image-v3 (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('a create Kling blocks is caller_content_filtered and keeps the vendor code', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(400);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields && j.extra_fields.error_type, 'error_type: ' + pm.response.text()).to.eql('caller_content_filtered');",
+              "  pm.expect(j.error && j.error.code, 'error.code: ' + pm.response.text()).to.eql('1301');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-v3\",\n  \"prompt\": \"a blocked scene\"\n}"
+        }
+      }
+    },
+    {
+      "name": "681.28 kling/kling-image-4.0 POST /v1/images/generations/tasks - a task Kling's risk control will fail, three images asked for (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the create is queued and carries its three images', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.id).to.eql('893605946402812011%7Ckling-image-4.0%7C3:kling');",
+              "  pm.collectionVariables.set('klingImageBlockedId', j.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-4.0\",\n  \"prompt\": \"a scene the risk-control fails\",\n  \"n\": 3\n}"
+        }
+      }
+    },
+    {
+      "name": "681.29 kling GET /v1/images/tasks/{id} - a task Kling's risk control failed is failed with content_filter for every image asked for (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('failed, Kling\\'s message, content_filter of three, nothing delivered or charged', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  var message = 'The task failed because it triggered the content risk control of the platform';",
+              "  pm.expect(j.status).to.eql('failed');",
+              "  pm.expect(j.error.message).to.eql(message);",
+              "  pm.expect(j.content_filter).to.eql({ filtered_count: 3, reasons: [message] });",
+              "  pm.expect(j.data).to.eql([]);",
+              "  pm.expect(j.usage).to.eql(undefined);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/tasks/{{klingImageBlockedId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "tasks",
+            "{{klingImageBlockedId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "681.30 [EXPECT-400] kling POST /v1/images/tasks/{id}/cancel - Kling has no cancel API (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400 provider_cancel_unsupported', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(400);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields && j.extra_fields.error_type, pm.response.text()).to.eql('provider_cancel_unsupported');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/tasks/{{klingImage40SingleId}}/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "tasks",
+            "{{klingImage40SingleId}}",
+            "cancel"
+          ]
+        }
+      }
+    },
+    {
+      "name": "681.31 the fixture saw one call per create and per query, none from a refused request (kling images)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('twelve creates (ten, the blocked one and the risk-control one) and eleven queries', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var calls = pm.response.json().data[0].calls;",
+              "  var creates = calls.filter(function (c) { return c.method === 'POST'; });",
+              "  var queries = calls.filter(function (c) { return c.method === 'GET'; });",
+              "  pm.expect(creates.length, JSON.stringify(calls)).to.eql(12);",
+              "  pm.expect(queries.length, JSON.stringify(calls)).to.eql(11);",
+              "  pm.expect(creates[10].body.prompt).to.eql('a blocked scene');",
+              "  pm.expect(creates[11].body.settings).to.eql({ n: 3 });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{providerErrorFixtureUrl}}/__kling-calls",
+          "host": [
+            "{{providerErrorFixtureUrl}}"
+          ],
+          "path": [
+            "__kling-calls"
+          ]
+        }
+      }
+    }
+  ]
+}
