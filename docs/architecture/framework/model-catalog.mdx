@@ -255,6 +255,10 @@ type PricingEntry struct {
     OutputCostPerVideo768p6s       *float64 `json:"output_cost_per_video_768p_6s,omitempty"`
     OutputCostPerVideoPerSecondPro *float64 `json:"output_cost_per_video_per_second_pro,omitempty"`
     FreeInputImages                *float64 `json:"free_input_images,omitempty"` // input images free before input_cost_per_image
+    // Kling's HDR surcharges, voice-reference rate and input-video rule
+    OutputCostPerVideoPerSecond1080pHDR           *float64 `json:"output_cost_per_video_per_second_1080p_hdr,omitempty"`
+    OutputCostPerVideoPerSecond1080pAudioVoice    *float64 `json:"output_cost_per_video_per_second_1080p_audio_voice,omitempty"`
+    InputVideoMinimumBilledSecondsPerOutputSecond *float64 `json:"input_video_minimum_billed_seconds_per_output_second,omitempty"`
 
     // Costs - Other
     SearchContextCostPerQuery     *float64 `json:"search_context_cost_per_query,omitempty"`

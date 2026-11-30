@@ -936,7 +936,7 @@ func (s *Store) computeCostFromInput(input costInput, routingInfo schemas.Routin
 		// The response carries neither the mode nor the video input either; it carries the
 		// output video tokens and the input video seconds the vendor billed (TXE-7357).
 		cost = computeVideoCost(pricing, input.usage, input.videoSeconds, input.videoSize, input.videoCount, VideoPricedWithAudio(routingInfo.Provider, nil),
-			videoJob{videoInput: input.videoInputSeconds, outputTokens: input.videoOutputTokens, inputTokens: input.videoInputTokens, inputImages: input.videoInputImages,
+			videoJob{videoInput: input.videoInputSeconds > 0, inputSeconds: input.videoInputSeconds, outputTokens: input.videoOutputTokens, inputTokens: input.videoInputTokens, inputImages: input.videoInputImages,
 				inputVideoRateExempt: !videoInputRateApplies(requestType, routingInfo.Provider)}, input.tier)
 	case schemas.OCRRequest:
 		cost = computeOCRCost(pricing, input.ocrProcessedPages, input.ocrIsAnnotated)
@@ -1151,7 +1151,9 @@ func extractCostInput(result *schemas.BifrostResponse) costInput {
 				tokens := *video.Usage.InputTokens
 				input.videoInputTokens = &tokens
 			}
-			input.videoInputSeconds = video.Usage.InputSeconds != nil && *video.Usage.InputSeconds > 0
+			if video.Usage.InputSeconds != nil && *video.Usage.InputSeconds > 0 {
+				input.videoInputSeconds = *video.Usage.InputSeconds
+			}
 			if video.Usage.InputImages != nil && *video.Usage.InputImages > 0 {
 				input.videoInputImages = *video.Usage.InputImages
 			}
@@ -2544,6 +2546,11 @@ type videoJob struct {
 	// reference images). Those beyond the row's free_input_images are billed at
 	// input_cost_per_image (fork, TXE-7409).
 	inputImages int
+	// hdr, voice and inputSeconds choose Kling's price variants (fork, TXE-9110): the job renders
+	// HDR, cites a voice reference, and the input video seconds the vendor reported.
+	hdr          bool
+	voice        bool
+	inputSeconds float64
 }
 
 // computeVideoCost handles video generation, remix and edit requests.
@@ -2562,10 +2569,15 @@ type videoJob struct {
 // Output, most specific first (fork, TXE-7357): the output video tokens the vendor reported,
 // on a model priced per video token (Seedance, Gemini Omni); completion tokens; a per-clip
 // price for the clip's resolution and length (MiniMax Hailuo 768p 6s); the per-second rate
-// (see videoJobOutputPerSecondRate); a flat price per clip. A job with no length is priced
-// only by tokens or a clip price, and is unpriced otherwise.
+// (see videoJobOutputPerSecondRate), plus the band's HDR surcharge for a job that renders HDR;
+// a flat price per clip. A job with no length is priced only by tokens or a clip price, and is
+// unpriced otherwise.
+//
+// A row with input_video_minimum_billed_seconds_per_output_second also bills a job with a video
+// input for its input seconds (videoInputSecondsCost, fork, TXE-9110).
 func computeVideoCost(pricing *configstoreTables.TableModelPricing, usage *schemas.BifrostLLMUsage, videoSeconds *int, videoSize string, videoCount int, audio bool, job videoJob, tier serviceTier) *schemas.BifrostCost {
 	tierTokens := inputTierTokens(usage)
+	band := videoResolutionBand(videoSize)
 
 	inputCost := 0.0
 	switch {
@@ -2580,6 +2592,7 @@ func computeVideoCost(pricing *configstoreTables.TableModelPricing, usage *schem
 			}
 		}
 		inputCost += inputImageCost(pricing, job.inputImages)
+		inputCost += videoInputSecondsCost(pricing, band, videoSeconds, job)
 	}
 
 	// Output: video tokens, then completion tokens, then a clip price or the per-second rate.
@@ -2595,17 +2608,54 @@ func computeVideoCost(pricing *configstoreTables.TableModelPricing, usage *schem
 	case usage != nil && usage.CompletionTokens > 0:
 		outputCost = float64(usage.CompletionTokens) * tieredOutputRate(pricing, tierTokens, tier)
 	default:
-		band := videoResolutionBand(videoSize)
 		if rate := videoClipRate(pricing, band, videoSeconds); rate != nil {
 			outputCost = *rate * clips
 		} else if perSecond := videoJobOutputPerSecondRate(pricing, band, audio, job); videoSeconds != nil && *videoSeconds > 0 && perSecond > 0 {
-			outputCost = float64(*videoSeconds) * perSecond * clips
+			outputCost = float64(*videoSeconds) * (perSecond + videoHDRRate(pricing, band, job)) * clips
 		} else if pricing.OutputCostPerVideo != nil {
 			outputCost = *pricing.OutputCostPerVideo * clips
 		}
 	}
 
 	return newInputOutputCost(inputCost, outputCost)
+}
+
+// videoInputSecondsCost is the charge for a job's input video on a row that bills it by
+// input_video_minimum_billed_seconds_per_output_second (fork, TXE-9110): the band's video-input
+// rate for the input seconds the vendor reported, counted as no fewer than that many per output
+// second. Kling 4.0 sets 1: an input no longer than the output is billed as long as the output, so
+// the job pays for output × 2; a longer input is billed as it is, for input + output. A job whose
+// input seconds are not reported yet is held to that minimum. Any other row, and a job with no
+// video input, owes nothing here.
+func videoInputSecondsCost(pricing *configstoreTables.TableModelPricing, band int, videoSeconds *int, job videoJob) float64 {
+	minimum := pricing.InputVideoMinimumBilledSecondsPerOutputSecond
+	if minimum == nil || !job.videoInput || videoSeconds == nil || *videoSeconds <= 0 {
+		return 0
+	}
+	rate := videoInputBandRate(pricing, band)
+	if rate == nil {
+		return 0
+	}
+	return max(job.inputSeconds, *minimum*float64(*videoSeconds)) * *rate
+}
+
+// videoHDRRate is the per-second HDR surcharge of a job that renders HDR at the band, or 0 (fork,
+// TXE-9110; Kling 4.0 at 1080p and 4K).
+func videoHDRRate(pricing *configstoreTables.TableModelPricing, band int, job videoJob) float64 {
+	if !job.hdr {
+		return 0
+	}
+	var rate *float64
+	switch band {
+	case 1080:
+		rate = pricing.OutputCostPerVideoPerSecond1080pHDR
+	case 2160:
+		rate = pricing.OutputCostPerVideoPerSecond4kHDR
+	}
+	if rate == nil {
+		return 0
+	}
+	return *rate
 }
 
 // inputImageCost is the charge for the input images of a video job (fork, TXE-7409) or an image
@@ -2657,6 +2707,11 @@ func videoClipRate(pricing *configstoreTables.TableModelPricing, band int, secon
 // A band rate wins over the mode's because the band is the rendered resolution, which upstream
 // prices on its own (Kling v3 4K is 0.42 in either mode).
 func videoJobOutputPerSecondRate(pricing *configstoreTables.TableModelPricing, band int, audio bool, job videoJob) float64 {
+	// Kling 2.6 prices a 1080p job with audio that cites a voice reference above one that does not
+	// (fork, TXE-9110).
+	if job.voice && audio && band == 1080 && pricing.OutputCostPerVideoPerSecond1080pAudioVoice != nil {
+		return *pricing.OutputCostPerVideoPerSecond1080pAudioVoice
+	}
 	if job.videoInput {
 		if rate := videoInputBandRate(pricing, band); rate != nil {
 			return *rate
@@ -2826,7 +2881,7 @@ var VideoAudioDefaults = map[schemas.ModelProvider]VideoAudioDefault{
 	schemas.OpenAI:     {On: true, Source: "developers.openai.com/api/docs/models/sora-2: every Sora video has synced audio, and there is no silent price"},
 	schemas.Gemini:     {On: true, Source: "aistudio.google.com/docs/pricing: Gemini Omni video has native audio at one price; Veo on the Gemini API is shut down (aistudio.google.com/docs/deprecations)"},
 	schemas.Vertex:     {On: true, Source: "no default documented on the Vertex Veo pages; Veo 3 renders sound, so an unstated flag is priced with audio"},
-	schemas.Kling:      {On: true, Source: "no default documented (kling.ai/llms.txt prices kling-v3 std at $0.084/s silent and $0.126/s with audio); priced with audio so an unstated job is not under-charged"},
+	schemas.Kling:      {On: false, Source: "kling.ai/document-api/api/video/* (read 2026-11-30): settings.audio \"Default to off\" on Kling 3.0, 3.0 Omni, O1 and 2.6, the models priced apart with and without audio; 4.0, 4.0 Flash, 3.0 Turbo and 2.5 Turbo have one price whatever the audio"},
 	schemas.DashScope:  {On: true, Source: "no default documented (alibabacloud.com/help/en/model-studio/model-pricing: wan2.6-i2v-flash 720P $0.025/s silent, $0.05/s with audio); priced with audio"},
 	schemas.MiniMax:    {On: true, Source: "platform.minimax.io/docs/guides/pricing: one price whatever the audio setting"},
 	schemas.BytePlus:   {On: true, Source: "ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing: Seedance 2.x is priced per video token with no audio split"},

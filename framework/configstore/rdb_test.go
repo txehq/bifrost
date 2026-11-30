@@ -4049,6 +4049,38 @@ func TestUpsertModelPricesBatch_FreeInputImages_SurvivesResync(t *testing.T) {
 	assert.InDelta(t, 2, *got[0].FreeInputImages, 1e-12)
 }
 
+// TestUpsertModelPricesBatch_KlingVideoColumns_SurviveResync (TXE-9110): the second sync of an
+// existing row updates Kling's HDR surcharges, voice rate and input-video rule.
+func TestUpsertModelPricesBatch_KlingVideoColumns_SurviveResync(t *testing.T) {
+	s := setupRDBTestStore(t)
+	require.NoError(t, s.DB().AutoMigrate(&tables.TableModelPricing{}))
+	ctx := context.Background()
+	v := func(f float64) *float64 { return &f }
+	row := func(scale float64) tables.TableModelPricing {
+		return tables.TableModelPricing{Model: "kling-4.0", Provider: "kling", Mode: "video_generation",
+			OutputCostPerVideoPerSecond1080pHDR: v(0.047 * scale), OutputCostPerVideoPerSecond4kHDR: v(0.078 * scale),
+			OutputCostPerVideoPerSecond1080pAudioVoice: v(0.168 * scale), InputVideoMinimumBilledSecondsPerOutputSecond: v(1 * scale)}
+	}
+	require.NoError(t, s.UpsertModelPricesBatch(ctx, []tables.TableModelPricing{row(1)}))
+	require.NoError(t, s.UpsertModelPricesBatch(ctx, []tables.TableModelPricing{row(2)}))
+
+	got, err := s.GetModelPrices(ctx)
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	for name, value := range map[string]*float64{
+		"output_cost_per_video_per_second_1080p_hdr":           got[0].OutputCostPerVideoPerSecond1080pHDR,
+		"output_cost_per_video_per_second_4k_hdr":              got[0].OutputCostPerVideoPerSecond4kHDR,
+		"output_cost_per_video_per_second_1080p_audio_voice":   got[0].OutputCostPerVideoPerSecond1080pAudioVoice,
+		"input_video_minimum_billed_seconds_per_output_second": got[0].InputVideoMinimumBilledSecondsPerOutputSecond,
+	} {
+		require.NotNil(t, value, name)
+	}
+	assert.InDelta(t, 0.094, *got[0].OutputCostPerVideoPerSecond1080pHDR, 1e-12)
+	assert.InDelta(t, 0.156, *got[0].OutputCostPerVideoPerSecond4kHDR, 1e-12)
+	assert.InDelta(t, 0.336, *got[0].OutputCostPerVideoPerSecond1080pAudioVoice, 1e-12)
+	assert.InDelta(t, 2, *got[0].InputVideoMinimumBilledSecondsPerOutputSecond, 1e-12)
+}
+
 func TestUpsertModelPricesBatch_WebSearchCostPerRequest_SurvivesResync(t *testing.T) {
 	s := setupRDBTestStore(t)
 	require.NoError(t, s.DB().AutoMigrate(&tables.TableModelPricing{}))

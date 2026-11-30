@@ -78,18 +78,17 @@ type klingRule func(inputs *klingInputs, settings klingSettings) *schemas.Bifros
 // reference page. A nil list means the path has no such setting, so the unified field cannot be
 // delivered.
 type klingEndpoint struct {
-	path              string
-	promptInContents  bool            // the prompt is a contents item, not the top-level prompt
-	durations         []int           // settings.duration
-	resolutions       []string        // settings.resolution
-	defaultResolution string          // what Kling renders when settings.resolution is not sent
-	aspectRatios      []string        // settings.aspect_ratio
-	audio             map[bool]string // unified audio true/false -> settings.audio; nil: no audio setting
-	defaultAudio      bool            // whether Kling renders sound when settings.audio is not sent
-	originalAudio     bool            // settings.audio takes "original"
-	hdrResolutions    []string        // the resolutions settings.dynamic_range "hdr" is taken at; nil: no dynamic_range
-	inputs            klingInputLimits
-	rules             []klingRule
+	path             string
+	promptInContents bool            // the prompt is a contents item, not the top-level prompt
+	durations        []int           // settings.duration
+	resolutions      []string        // settings.resolution
+	aspectRatios     []string        // settings.aspect_ratio
+	audio            map[bool]string // unified audio true/false -> settings.audio; nil: no audio setting
+	defaultAudio     bool            // whether Kling renders sound when settings.audio is not sent
+	originalAudio    bool            // settings.audio takes "original"
+	hdrResolutions   []string        // the resolutions settings.dynamic_range "hdr" is taken at; nil: no dynamic_range
+	inputs           klingInputLimits
+	rules            []klingRule
 }
 
 // klingModel is the create paths of one model. Kling 4.0 and 4.0 Flash have all three; the other
@@ -136,16 +135,16 @@ var klingModels = map[string]klingModel{
 	"kling-4.0": {
 		textToVideo: &klingEndpoint{
 			path: "/text-to-video/kling-4.0", durations: klingDurations3To30, resolutions: klingResolutionsTo4K,
-			defaultResolution: "1080p", aspectRatios: klingAspectRatios40, hdrResolutions: klingHDRResolutions,
+			aspectRatios: klingAspectRatios40, hdrResolutions: klingHDRResolutions,
 		},
 		imageToVideo: &klingEndpoint{
 			path: "/image-to-video/kling-4.0", promptInContents: true, durations: klingDurations3To30,
-			resolutions: klingResolutionsTo4K, defaultResolution: "1080p", hdrResolutions: klingHDRResolutions,
+			resolutions: klingResolutionsTo4K, hdrResolutions: klingHDRResolutions,
 			inputs: klingInputLimits{firstFrame: true, middleFrames: 10, lastFrame: true, images: 10},
 		},
 		omni: &klingEndpoint{
 			path: "/omni-video/kling-4.0", promptInContents: true, durations: klingDurations3To30,
-			resolutions: klingResolutionsTo4K, defaultResolution: "1080p", aspectRatios: klingAspectRatios40Ad,
+			resolutions: klingResolutionsTo4K, aspectRatios: klingAspectRatios40Ad,
 			audio: klingAudioNativeOnly, defaultAudio: true, originalAudio: true, hdrResolutions: klingHDRResolutions,
 			inputs: klingInputLimits{
 				firstFrame: true, middleFrames: 10, lastFrame: true, referImages: 10, featureVideos: 5, baseVideo: true,
@@ -157,16 +156,15 @@ var klingModels = map[string]klingModel{
 	"kling-4.0-flash": {
 		textToVideo: &klingEndpoint{
 			path: "/text-to-video/kling-4.0-flash", durations: klingDurations3To20, resolutions: klingResolutions720p,
-			defaultResolution: "720p", aspectRatios: klingAspectRatios40,
+			aspectRatios: klingAspectRatios40,
 		},
 		imageToVideo: &klingEndpoint{
 			path: "/image-to-video/kling-4.0-flash", promptInContents: true, durations: klingDurations3To20,
-			resolutions: klingResolutions720p, defaultResolution: "720p",
-			inputs: klingInputLimits{firstFrame: true},
+			resolutions: klingResolutions720p, inputs: klingInputLimits{firstFrame: true},
 		},
 		omni: &klingEndpoint{
 			path: "/omni-video/kling-4.0-flash", promptInContents: true, durations: klingDurations3To20,
-			resolutions: klingResolutions720p, defaultResolution: "720p", aspectRatios: klingAspectRatios40Ad,
+			resolutions: klingResolutions720p, aspectRatios: klingAspectRatios40Ad,
 			audio: klingAudioNativeOnly, defaultAudio: true, originalAudio: true,
 			inputs: klingInputLimits{
 				firstFrame: true, referImages: 10, featureVideos: 5, baseVideo: true, elements: 7,
@@ -178,29 +176,28 @@ var klingModels = map[string]klingModel{
 	"kling-3.0-turbo": {
 		textToVideo: &klingEndpoint{
 			path: "/text-to-video/kling-3.0-turbo", durations: klingDurations3To15, resolutions: klingResolutionsHD,
-			defaultResolution: "720p", aspectRatios: klingAspectRatios,
+			aspectRatios: klingAspectRatios,
 		},
 		imageToVideo: &klingEndpoint{
 			path: "/image-to-video/kling-3.0-turbo", promptInContents: true, durations: klingDurations3To15,
-			resolutions: klingResolutionsHD, defaultResolution: "720p",
-			inputs: klingInputLimits{firstFrame: true},
+			resolutions: klingResolutionsHD, inputs: klingInputLimits{firstFrame: true},
 		},
 	},
 	"kling-3.0": {
 		textToVideo: &klingEndpoint{
 			path: "/text-to-video/kling-3.0", durations: klingDurations3To15, resolutions: klingResolutionsTo4K,
-			defaultResolution: "720p", aspectRatios: klingAspectRatios, audio: klingAudioNativeOrOff,
+			aspectRatios: klingAspectRatios, audio: klingAudioNativeOrOff,
 		},
 		imageToVideo: &klingEndpoint{
 			path: "/image-to-video/kling-3.0", promptInContents: true, durations: klingDurations3To15,
-			resolutions: klingResolutionsTo4K, defaultResolution: "720p", audio: klingAudioNativeOrOff,
+			resolutions: klingResolutionsTo4K, audio: klingAudioNativeOrOff,
 			inputs: klingInputLimits{firstFrame: true, lastFrame: true, lastFrameNeedsFirst: true, elements: 3},
 		},
 	},
 	"kling-3.0-omni": {
 		omni: &klingEndpoint{
 			path: "/omni-video/kling-3.0-omni", promptInContents: true, durations: klingDurations3To15,
-			resolutions: klingResolutionsTo4K, defaultResolution: "720p", aspectRatios: klingAspectRatios,
+			resolutions: klingResolutionsTo4K, aspectRatios: klingAspectRatios,
 			audio: klingAudioNativeOrOff, originalAudio: true,
 			inputs: klingInputLimits{
 				firstFrame: true, lastFrame: true, lastFrameNeedsFirst: true, referImages: 7, featureVideos: 1,
@@ -215,7 +212,7 @@ var klingModels = map[string]klingModel{
 	"kling-o1": {
 		omni: &klingEndpoint{
 			path: "/omni-video/kling-o1", promptInContents: true, durations: klingDurations3To10,
-			resolutions: klingResolutionsHD, defaultResolution: "720p", aspectRatios: klingAspectRatios,
+			resolutions: klingResolutionsHD, aspectRatios: klingAspectRatios,
 			audio: klingAudioOriginalOrOff, originalAudio: true,
 			inputs: klingInputLimits{
 				firstFrame: true, lastFrame: true, lastFrameNeedsFirst: true, referImages: 7, featureVideos: 1,
@@ -230,12 +227,12 @@ var klingModels = map[string]klingModel{
 	"kling-2.6": {
 		textToVideo: &klingEndpoint{
 			path: "/text-to-video/kling-2.6", durations: klingDurations5Or10, resolutions: klingResolutionsHD,
-			defaultResolution: "720p", aspectRatios: klingAspectRatios, audio: klingAudioNativeOrOff,
+			aspectRatios: klingAspectRatios, audio: klingAudioNativeOrOff,
 			rules: []klingRule{klingNativeAudioIs1080p},
 		},
 		imageToVideo: &klingEndpoint{
 			path: "/image-to-video/kling-2.6", promptInContents: true, durations: klingDurations5Or10,
-			resolutions: klingResolutionsHD, defaultResolution: "720p", audio: klingAudioNativeOrOff,
+			resolutions: klingResolutionsHD, audio: klingAudioNativeOrOff,
 			inputs: klingInputLimits{firstFrame: true, lastFrame: true, lastFrameNeedsFirst: true, voices: 2},
 			rules: []klingRule{
 				klingNativeAudioIs1080p, klingFirstAndLastFrameAre1080p, klingLastFrameIsSilent, klingVoicesNeedAudio,
@@ -245,13 +242,12 @@ var klingModels = map[string]klingModel{
 	"kling-2.5-turbo": {
 		textToVideo: &klingEndpoint{
 			path: "/text-to-video/kling-2.5-turbo", durations: klingDurations5Or10, resolutions: klingResolutionsHD,
-			defaultResolution: "720p", aspectRatios: klingAspectRatios,
+			aspectRatios: klingAspectRatios,
 		},
 		imageToVideo: &klingEndpoint{
 			path: "/image-to-video/kling-2.5-turbo", promptInContents: true, durations: klingDurations5Or10,
-			resolutions: klingResolutionsHD, defaultResolution: "720p",
-			inputs: klingInputLimits{firstFrame: true, lastFrame: true, lastFrameNeedsFirst: true},
-			rules:  []klingRule{klingFirstAndLastFrameAre1080p},
+			resolutions: klingResolutionsHD, inputs: klingInputLimits{firstFrame: true, lastFrame: true, lastFrameNeedsFirst: true},
+			rules: []klingRule{klingFirstAndLastFrameAre1080p},
 		},
 	},
 }
@@ -459,7 +455,8 @@ func validateKlingVideoRequest(request *schemas.BifrostVideoGenerationRequest, e
 	if bifrostErr := validateKlingInputs(endpoint, inputs); bifrostErr != nil {
 		return bifrostErr
 	}
-	settings := klingSettings{resolution: endpoint.defaultResolution, audio: endpoint.defaultAudio, original: inputs.originalAudio}
+	defaultResolution, _ := schemas.DefaultVideoResolution(schemas.Kling, request.Model)
+	settings := klingSettings{resolution: defaultResolution, audio: endpoint.defaultAudio, original: inputs.originalAudio}
 	params := request.Params
 	if params != nil {
 		if params.Seed != nil {

@@ -302,6 +302,11 @@ type TableModelPricing struct {
 	OutputCostPerVideoPerSecondStandardAudio   *float64 `gorm:"default:null;column:output_cost_per_video_per_second_standard_audio" json:"output_cost_per_video_per_second_standard_audio,omitempty"`
 	// Input images of a video job included before input_cost_per_image applies (fork, TXE-7409).
 	FreeInputImages *float64 `gorm:"default:null;column:free_input_images" json:"free_input_images,omitempty"`
+	// Kling's HDR surcharges, voice-reference rate and input-video billing rule (fork, TXE-9110).
+	OutputCostPerVideoPerSecond1080pHDR           *float64 `gorm:"default:null;column:output_cost_per_video_per_second_1080p_hdr" json:"output_cost_per_video_per_second_1080p_hdr,omitempty"`
+	OutputCostPerVideoPerSecond4kHDR              *float64 `gorm:"default:null;column:output_cost_per_video_per_second_4k_hdr" json:"output_cost_per_video_per_second_4k_hdr,omitempty"`
+	OutputCostPerVideoPerSecond1080pAudioVoice    *float64 `gorm:"default:null;column:output_cost_per_video_per_second_1080p_audio_voice" json:"output_cost_per_video_per_second_1080p_audio_voice,omitempty"`
+	InputVideoMinimumBilledSecondsPerOutputSecond *float64 `gorm:"default:null;column:input_video_minimum_billed_seconds_per_output_second" json:"input_video_minimum_billed_seconds_per_output_second,omitempty"`
 
 	// Costs - Other
 	SearchContextCostPerQuery *float64 `gorm:"default:null;column:search_context_cost_per_query" json:"search_context_cost_per_query,omitempty"`

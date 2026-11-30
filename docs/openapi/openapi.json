@@ -141249,6 +141249,26 @@
             "minimum": 0,
             "description": "Input images of a video job (first frame, last frame, reference images) included before input_cost_per_image applies. Unset means none are free."
           },
+          "output_cost_per_video_per_second_1080p_hdr": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Added per second of 1080p output when the job renders HDR (extra param dynamic_range hdr, Kling 4.0)."
+          },
+          "output_cost_per_video_per_second_4k_hdr": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Added per second of 4K output when the job renders HDR (extra param dynamic_range hdr, Kling 4.0)."
+          },
+          "output_cost_per_video_per_second_1080p_audio_voice": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Per second of 1080p output with generated audio when the job cites a voice reference (extra param voices, Kling 2.6)."
+          },
+          "input_video_minimum_billed_seconds_per_output_second": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Bills a job with a video input for its input seconds too, at its band's video-input rate, counting no fewer input seconds than this many per output second. Kling 4.0 and 4.0 Flash use 1. Unset means input seconds are not billed this way."
+          },
           "google_maps_grounding_cost_per_query": {
             "type": "number",
             "minimum": 0,

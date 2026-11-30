@@ -7541,6 +7541,131 @@ func TestCalculateVideoCostDetails_BillsEveryClip(t *testing.T) {
 	assert.InDelta(t, 3*8*0.30, details.Cost, 1e-12)
 }
 
+// klingVideoModels are the 8 on-sale Kling video models (research §6.3), as the kling provider
+// serves them.
+var klingVideoModels = []string{"kling-4.0", "kling-4.0-flash", "kling-3.0-turbo", "kling-3.0", "kling-3.0-omni", "kling-o1", "kling-2.6", "kling-2.5-turbo"}
+
+// TestBuiltinKlingVideoOverridesPriceEveryModel (TXE-9110): with no datasheet row and no operator
+// override, every on-sale Kling video model resolves a price for a video generation on the kling
+// provider, the lookup the budget gate admits a request by (plugins/governance unpricedbudget.go),
+// so it is never refused as model_unpriced. A model of another provider by the same name is not
+// priced by them.
+func TestBuiltinKlingVideoOverridesPriceEveryModel(t *testing.T) {
+	store := NewTestStore(nil)
+	for _, model := range klingVideoModels {
+		assert.Equal(t, Priced, store.PriceStatus(schemas.Kling, model, schemas.VideoGenerationRequest, nil), model)
+		assert.Equal(t, Unpriced, store.PriceStatus(schemas.Replicate, model, schemas.VideoGenerationRequest, nil), model)
+		assert.Equal(t, Unpriced, store.PriceStatus(schemas.Kling, model, schemas.ImageGenerationRequest, nil), model)
+	}
+}
+
+// TestCalculateVideoCostDetails_KlingPriceVariants (TXE-9110): every price variant of Kling's
+// pricing page in the Balance view (kling.ai/document-api/pricing/base/video, read 2026-11-30),
+// priced from the built-in overrides alone.
+func TestCalculateVideoCostDetails_KlingPriceVariants(t *testing.T) {
+	store := NewTestStore(nil)
+	yes, no := schemas.Ptr(true), schemas.Ptr(false)
+	for name, tc := range map[string]struct {
+		model        string
+		seconds      int
+		resolution   string
+		audio        *bool
+		videoInput   bool
+		inputSeconds *float64
+		hdr          bool
+		voice        bool
+		want         float64
+	}{
+		"4.0 at its 1080p default":                 {model: "kling-4.0", seconds: 10, want: 10 * 0.235},
+		"4.0 720p":                                 {model: "kling-4.0", seconds: 10, resolution: "720p", want: 10 * 0.157},
+		"4.0 4k HDR":                               {model: "kling-4.0", seconds: 10, resolution: "4k", hdr: true, want: 10 * (0.549 + 0.078)},
+		"4.0 1080p HDR":                            {model: "kling-4.0", seconds: 5, resolution: "1080p", hdr: true, want: 5 * (0.235 + 0.047)},
+		"4.0 input no longer than the output":      {model: "kling-4.0", seconds: 10, resolution: "1080p", videoInput: true, inputSeconds: schemas.Ptr(8.03), want: 10 * 2 * 0.141},
+		"4.0 input longer than the output":         {model: "kling-4.0", seconds: 10, resolution: "1080p", videoInput: true, inputSeconds: schemas.Ptr(12.5), want: (10 + 12.5) * 0.141},
+		"4.0 input not yet reported is held to 2x": {model: "kling-4.0", seconds: 10, resolution: "720p", videoInput: true, want: 10 * 2 * 0.094},
+		"4.0 4k HDR with an input video":           {model: "kling-4.0", seconds: 10, resolution: "4k", hdr: true, videoInput: true, inputSeconds: schemas.Ptr(5.0), want: 10*(0.329+0.078) + 10*0.329},
+		"4.0 Flash at its 720p default":            {model: "kling-4.0-flash", seconds: 20, want: 20 * 0.094},
+		"4.0 Flash input longer than the output":   {model: "kling-4.0-flash", seconds: 20, videoInput: true, inputSeconds: schemas.Ptr(30.0), want: (20 + 30) * 0.063},
+		"3.0 Turbo 1080p":                          {model: "kling-3.0-turbo", seconds: 15, resolution: "1080p", want: 15 * 0.14},
+		"3.0 Turbo at its 720p default":            {model: "kling-3.0-turbo", seconds: 5, want: 5 * 0.112},
+		"3.0 silent at its 720p default":           {model: "kling-3.0", seconds: 5, want: 5 * 0.084},
+		"3.0 audio unstated is silent":             {model: "kling-3.0", seconds: 5, resolution: "1080p", want: 5 * 0.112},
+		"3.0 audio 1080p":                          {model: "kling-3.0", seconds: 10, resolution: "1080p", audio: yes, want: 10 * 0.168},
+		"3.0 audio 4k":                             {model: "kling-3.0", seconds: 5, resolution: "4k", audio: yes, want: 5 * 0.42},
+		"3.0 Omni silent 1080p":                    {model: "kling-3.0-omni", seconds: 5, resolution: "1080p", audio: no, want: 5 * 0.112},
+		"3.0 Omni audio 720p":                      {model: "kling-3.0-omni", seconds: 5, resolution: "720p", audio: yes, want: 5 * 0.112},
+		"3.0 Omni audio 1080p":                     {model: "kling-3.0-omni", seconds: 5, resolution: "1080p", audio: yes, want: 5 * 0.14},
+		"3.0 Omni reference video 1080p":           {model: "kling-3.0-omni", seconds: 5, resolution: "1080p", audio: no, videoInput: true, want: 5 * 0.168},
+		"3.0 Omni 4k":                              {model: "kling-3.0-omni", seconds: 5, resolution: "4k", videoInput: true, want: 5 * 0.42},
+		"O1 720p":                                  {model: "kling-o1", seconds: 5, want: 5 * 0.084},
+		"O1 reference video 1080p":                 {model: "kling-o1", seconds: 5, resolution: "1080p", videoInput: true, want: 5 * 0.168},
+		"2.6 silent at its 720p default":           {model: "kling-2.6", seconds: 5, want: 5 * 0.042},
+		"2.6 silent 1080p":                         {model: "kling-2.6", seconds: 10, resolution: "1080p", audio: no, want: 10 * 0.07},
+		"2.6 audio 1080p":                          {model: "kling-2.6", seconds: 10, resolution: "1080p", audio: yes, want: 10 * 0.14},
+		"2.6 audio and a voice reference 1080p":    {model: "kling-2.6", seconds: 10, resolution: "1080p", audio: yes, voice: true, want: 10 * 0.168},
+		"2.5 Turbo 1080p":                          {model: "kling-2.5-turbo", seconds: 10, resolution: "1080p", want: 10 * 0.07},
+		"2.5 Turbo at its 720p default":            {model: "kling-2.5-turbo", seconds: 5, want: 5 * 0.042},
+	} {
+		t.Run(name, func(t *testing.T) {
+			seconds := tc.seconds
+			dims := VideoPricingDimensions{Model: tc.model, RequestType: schemas.VideoGenerationRequest, Seconds: &seconds,
+				Resolution: tc.resolution, Audio: tc.audio, InputSeconds: tc.inputSeconds, OutputCount: 1}
+			if tc.videoInput {
+				dims.VideoInput = schemas.Ptr(true)
+			}
+			if tc.hdr {
+				dims.Extra = map[string]any{"dynamic_range": "hdr"}
+			}
+			if tc.voice {
+				dims.VoiceReference = schemas.Ptr(true)
+			}
+			details := store.CalculateVideoCostDetails(dims, schemas.Kling, nil)
+			require.True(t, details.Priced)
+			assert.InDelta(t, tc.want, details.Cost, 1e-9)
+		})
+	}
+}
+
+// TestBuiltinKlingVideoOverridesYieldToTheOperator (TXE-9110): an operator override for a Kling
+// model wins over the built-in one, even in the global scope, below the built-in's provider scope.
+func TestBuiltinKlingVideoOverridesYieldToTheOperator(t *testing.T) {
+	store := NewTestStore(nil)
+	require.NoError(t, store.SetOverrides([]configstoreTables.TablePricingOverride{{
+		ID: "operator-kling", Name: "operator", ScopeKind: string(ScopeKindGlobal), MatchType: string(MatchTypeExact), Pattern: "kling-3.0",
+		RequestTypes: []schemas.RequestType{schemas.VideoGenerationRequest}, PricingPatchJSON: `{"output_cost_per_video_per_second_720p":1}`,
+	}}))
+	seconds := 5
+	details := store.CalculateVideoCostDetails(VideoPricingDimensions{Model: "kling-3.0", Seconds: &seconds, OutputCount: 1}, schemas.Kling, nil)
+	require.True(t, details.Priced)
+	assert.InDelta(t, 5*1.0, details.Cost, 1e-9)
+
+	details = store.CalculateVideoCostDetails(VideoPricingDimensions{Model: "kling-2.6", Seconds: &seconds, OutputCount: 1}, schemas.Kling, nil)
+	require.True(t, details.Priced)
+	assert.InDelta(t, 5*0.042, details.Cost, 1e-9)
+}
+
+// TestKlingPricingDimensions (TXE-9110): the response's input seconds and the request's voices
+// reach the dimensions; the dynamic range survives as a billing selector.
+func TestKlingPricingDimensions(t *testing.T) {
+	dims := VideoDimensionsFromResponse(&schemas.BifrostVideoGenerationResponse{Model: "kling-4.0",
+		Usage: &schemas.VideoUsage{InputSeconds: schemas.Ptr(8.03)}})
+	require.NotNil(t, dims.InputSeconds)
+	assert.Equal(t, 8.03, *dims.InputSeconds)
+	require.NotNil(t, dims.VideoInput)
+	assert.True(t, *dims.VideoInput)
+
+	var captured VideoPricingDimensions
+	captured.ApplyVideoInputs(schemas.Kling, ReadVideoInputs(&schemas.VideoGenerationInput{Prompt: "p"}, "", nil, map[string]any{"voices": []any{"829837252279803904"}}))
+	require.NotNil(t, captured.VoiceReference)
+	assert.True(t, *captured.VoiceReference)
+	assert.Equal(t, map[string]any{"dynamic_range": "hdr"}, VideoBillingSelectors(map[string]any{"dynamic_range": "hdr", "voices": []any{"1"}}))
+	assert.Nil(t, VideoPricingExtra(map[string]any{"voices": []any{"1"}}), "voice ids are counted, not kept")
+
+	merged := VideoPricingDimensions{VoiceReference: schemas.Ptr(true)}.MergedWith(dims)
+	require.NotNil(t, merged.VoiceReference)
+	require.NotNil(t, merged.InputSeconds)
+}
+
 func TestCalculateVideoCostDetails_UnknownModelIsUnpriced(t *testing.T) {
 	store := newVideoDimensionTestStore(t)
 	seconds := 8
