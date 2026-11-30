@@ -496,11 +496,8 @@ func (s *Store) rebuildDatasheetViewUnsafe() {
 	deprecatedModels := make(map[schemas.ModelProvider]map[string]struct{})
 
 	for key, pricing := range s.pricingData {
-		if pricing.BaseModel != "" {
-			s.baseModelIndex[pricing.Model] = pricing.BaseModel
-		}
-		// A name only a proxy serves prices requests but is not offered as a model of the
-		// provider it is filed under (forkRow.proxyName).
+		// A name only a proxy serves prices requests but is not offered as a model, of the
+		// provider it is filed under or as a base model (forkRow.proxyName).
 		if _, proxyName := proxyNameRows[key]; proxyName {
 			continue
 		}
@@ -517,6 +514,10 @@ func (s *Store) rebuildDatasheetViewUnsafe() {
 				deprecatedModels[normalized] = make(map[string]struct{})
 			}
 			deprecatedModels[normalized][pricing.Model] = struct{}{}
+		}
+
+		if pricing.BaseModel != "" {
+			s.baseModelIndex[pricing.Model] = pricing.BaseModel
 		}
 	}
 
