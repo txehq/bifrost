@@ -112,7 +112,7 @@ func (provider *KlingProvider) VideoGeneration(ctx *schemas.BifrostContext, key 
 	}
 	jsonData, bifrostErr := providerUtils.CheckContextAndGetRequestBody(ctx, request,
 		func() (providerUtils.RequestBodyWithExtraParams, error) {
-			return toKlingVideoRequest(request, endpoint, inputs)
+			return toKlingVideoRequest(request, endpoint, &inputs)
 		})
 	if bifrostErr != nil {
 		return nil, bifrostErr
