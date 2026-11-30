@@ -935,17 +935,24 @@ func (s *Store) computeCostFromInput(input costInput, routingInfo schemas.Routin
 		// dimensions instead (CalculateVideoCostDetails).
 		// The response carries neither the mode nor the video input either; it carries the
 		// output video tokens and the input video seconds the vendor billed (TXE-7357).
+		// The default tier, the audio default and the video-input exemption are the rendering
+		// provider's: a custom provider's base, as settlement reads them (VideoPricingDimensions
+		// BaseProvider). A custom provider's own name has none of them (fork, TXE-9110).
+		renderer := routingInfo.Provider
+		if base, ok := s.CustomProviderBase(renderer); ok {
+			renderer = base
+		}
 		// A response that reports no size is banded at the model's default tier where Bifrost
 		// knows one (Kling, fork, TXE-9110), as settlement bands a job that named none.
 		videoSize := input.videoSize
 		if videoSize == "" {
-			if tier, ok := schemas.DefaultVideoResolution(routingInfo.Provider, routingInfo.Model); ok {
+			if tier, ok := schemas.DefaultVideoResolution(renderer, routingInfo.Model); ok {
 				videoSize = tier
 			}
 		}
-		cost = computeVideoCost(pricing, input.usage, input.videoSeconds, videoSize, input.videoCount, VideoPricedWithAudio(routingInfo.Provider, nil),
+		cost = computeVideoCost(pricing, input.usage, input.videoSeconds, videoSize, input.videoCount, VideoPricedWithAudio(renderer, nil),
 			videoJob{videoInput: input.videoInputSeconds > 0, inputSeconds: input.videoInputSeconds, outputTokens: input.videoOutputTokens, inputTokens: input.videoInputTokens, inputImages: input.videoInputImages,
-				inputVideoRateExempt: !videoInputRateApplies(requestType, routingInfo.Provider)}, input.tier)
+				inputVideoRateExempt: !videoInputRateApplies(requestType, renderer)}, input.tier)
 	case schemas.OCRRequest:
 		cost = computeOCRCost(pricing, input.ocrProcessedPages, input.ocrIsAnnotated)
 	case schemas.ContainerCreateRequest:

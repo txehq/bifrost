@@ -7667,6 +7667,26 @@ func TestKlingSettlesOnTheOutputSecondsItBills(t *testing.T) {
 	assert.Equal(t, 6, *dims.Seconds, "without billed seconds the clip's 5.6 s rounds to 6")
 }
 
+// TestKlingAnswerOnACustomProviderIsBandedAtKlingsDefaultTier (TXE-9110, Codex review 6115066075 on
+// #441): a sizeless Kling answer on a custom provider built on kling is banded at the base model's
+// default tier, as on the kling provider itself. The custom provider's own name has no default tier,
+// so the answer used to price at $0.
+func TestKlingAnswerOnACustomProviderIsBandedAtKlingsDefaultTier(t *testing.T) {
+	store, _ := fliqStore(t)
+	const custom schemas.ModelProvider = "tkp_kling"
+	store.SetCustomProviderBase(custom, schemas.Kling)
+	answer := func(provider schemas.ModelProvider) *schemas.BifrostResponse {
+		return &schemas.BifrostResponse{VideoGenerationResponse: &schemas.BifrostVideoGenerationResponse{
+			Model: "kling-3.0", Status: schemas.VideoStatusCompleted, Seconds: schemas.Ptr("5"),
+			Videos: []schemas.VideoOutput{{ContentType: "video/mp4"}},
+			ExtraFields: schemas.BifrostResponseExtraFields{RequestType: schemas.VideoGenerationRequest,
+				RoutingInfo: schemas.RoutingInfo{Provider: provider, Model: "kling-3.0"}},
+		}}
+	}
+	assert.InDelta(t, 5*0.084, store.CalculateCost(answer(schemas.Kling), nil), 1e-9, "kling itself: Kling 3.0 silent at its 720p default")
+	assert.InDelta(t, 5*0.084, store.CalculateCost(answer(custom), nil), 1e-9, "a custom provider on kling: the same default tier")
+}
+
 func TestKlingPricingDimensions(t *testing.T) {
 	dims := VideoDimensionsFromResponse(&schemas.BifrostVideoGenerationResponse{Model: "kling-4.0",
 		Usage: &schemas.VideoUsage{InputSeconds: schemas.Ptr(8.03)}})
