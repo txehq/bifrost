@@ -2914,6 +2914,14 @@
                         },
                         "description": "Input images for image-to-image generation, as public URLs, provider-side asset IDs,\nor base64 data URIs. Providers that accept only a single input use the first entry.\n"
                       },
+                      "scene_image": {
+                        "type": "string",
+                        "description": "One scene reference image, as a public URL or base64. Only providers that declare it\ntake it (Kling Image 2.1's multi-image route); any other refuses it with\ncaller_unsupported_parameter.\n"
+                      },
+                      "style_image": {
+                        "type": "string",
+                        "description": "One style reference image, as a public URL or base64. Only providers that declare it\ntake it (Kling Image 2.1's multi-image route); any other refuses it with\ncaller_unsupported_parameter.\n"
+                      },
                       "aspect_ratio": {
                         "type": "string",
                         "description": "Aspect ratio of the generated image (e.g. `16:9`), for providers that accept one in place of `size`"
@@ -4715,6 +4723,14 @@
                               "type": "string"
                             },
                             "description": "Input images for image-to-image generation, as public URLs, provider-side asset IDs,\nor base64 data URIs. Providers that accept only a single input use the first entry.\n"
+                          },
+                          "scene_image": {
+                            "type": "string",
+                            "description": "One scene reference image, as a public URL or base64. Only providers that declare it\ntake it (Kling Image 2.1's multi-image route); any other refuses it with\ncaller_unsupported_parameter.\n"
+                          },
+                          "style_image": {
+                            "type": "string",
+                            "description": "One style reference image, as a public URL or base64. Only providers that declare it\ntake it (Kling Image 2.1's multi-image route); any other refuses it with\ncaller_unsupported_parameter.\n"
                           },
                           "aspect_ratio": {
                             "type": "string",
@@ -13771,6 +13787,14 @@
                           "type": "string"
                         },
                         "description": "Input images for image-to-image generation, as public URLs, provider-side asset IDs,\nor base64 data URIs. Providers that accept only a single input use the first entry.\n"
+                      },
+                      "scene_image": {
+                        "type": "string",
+                        "description": "One scene reference image, as a public URL or base64. Only providers that declare it\ntake it (Kling Image 2.1's multi-image route); any other refuses it with\ncaller_unsupported_parameter.\n"
+                      },
+                      "style_image": {
+                        "type": "string",
+                        "description": "One style reference image, as a public URL or base64. Only providers that declare it\ntake it (Kling Image 2.1's multi-image route); any other refuses it with\ncaller_unsupported_parameter.\n"
                       },
                       "aspect_ratio": {
                         "type": "string",
@@ -140987,6 +141011,11 @@
             "type": "number",
             "minimum": 0,
             "description": "Per image of a request that sent one or more input images; selected ahead of every other per-image rate."
+          },
+          "output_cost_per_image_with_multiple_input_images": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Per image of a request that sent two or more input images; selected ahead of output_cost_per_image_with_input_images."
           },
           "output_cost_per_image_512": {
             "type": "number",

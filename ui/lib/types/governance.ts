@@ -744,6 +744,7 @@ export interface PricingOverridePatch {
 	output_cost_per_image_4K?: number;
 	output_cost_per_image_8K?: number;
 	output_cost_per_image_with_input_images?: number;
+	output_cost_per_image_with_multiple_input_images?: number;
 	output_cost_per_image_512?: number;
 	output_cost_per_image_1024?: number;
 	output_cost_per_image_1536?: number;

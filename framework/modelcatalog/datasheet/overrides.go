@@ -705,6 +705,7 @@ func patchPricing(pricing configstoreTables.TableModelPricing, override Options)
 		{dst: &patched.OutputCostPerImage4K, src: override.OutputCostPerImage4K},
 		{dst: &patched.OutputCostPerImage8K, src: override.OutputCostPerImage8K},
 		{dst: &patched.OutputCostPerImageWithInputImages, src: override.OutputCostPerImageWithInputImages},
+		{dst: &patched.OutputCostPerImageWithMultipleInputImages, src: override.OutputCostPerImageWithMultipleInputImages},
 		{dst: &patched.OutputCostPerImageRes512, src: override.OutputCostPerImageRes512},
 		{dst: &patched.OutputCostPerImageRes1024, src: override.OutputCostPerImageRes1024},
 		{dst: &patched.OutputCostPerImageRes1536, src: override.OutputCostPerImageRes1536},

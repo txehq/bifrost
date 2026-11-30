@@ -61,6 +61,8 @@ type ImageGenerationParameters struct {
 	InputImages       []string               `json:"input_images,omitempty"` // input images for image generation, base64 encoded or URL
 	AspectRatio       *string                `json:"aspect_ratio,omitempty"` // aspect ratio of the image
 	Resolution        TolerantString         `json:"resolution,omitempty"`   // fork (TXE-6518): unified resolution tier, e.g. "1K", "2K", "4K"; see UnifiedImageFields
+	SceneImage        *string                `json:"scene_image,omitempty"`  // fork (TXE-9122): one scene reference image, base64 or URL
+	StyleImage        *string                `json:"style_image,omitempty"`  // fork (TXE-9122): one style reference image, base64 or URL
 	ExtraParams       map[string]interface{} `json:"-"`
 }
 

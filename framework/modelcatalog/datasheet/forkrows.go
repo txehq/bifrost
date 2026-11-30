@@ -159,10 +159,11 @@ var forkRows = []forkRow{
 	{
 		model: "kling-image-v2-1",
 		entry: Entry{BaseModel: "kling-image-v2-1", Provider: "kling", Mode: "image_generation", Options: Options{
-			OutputCostPerImage:                schemas.Ptr(0.014),
-			OutputCostPerImageWithInputImages: schemas.Ptr(0.028),
+			OutputCostPerImage:                        schemas.Ptr(0.014),
+			OutputCostPerImageWithInputImages:         schemas.Ptr(0.028),
+			OutputCostPerImageWithMultipleInputImages: schemas.Ptr(0.056),
 		}},
-		evidence: "TXE-9122. kling.ai/document-api/pricing/base/image, Balance view, read 2026-11-30: Kling Image 2.1 text-to-image $0.014 an image, image-to-image $0.028 an image, at 1K and 2K.",
+		evidence: "TXE-9122. kling.ai/document-api/pricing/base/image, Balance view, read 2026-11-30: Kling Image 2.1 text-to-image $0.014 an image, image-to-image $0.028 an image, multi-image to image $0.056 an image, at 1K and 2K.",
 	},
 }
 
