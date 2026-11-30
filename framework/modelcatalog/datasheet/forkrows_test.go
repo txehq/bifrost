@@ -45,6 +45,7 @@ const (
 	geminiPricing   = "aistudio.google.com/docs/pricing, read 2026-11-30 (research TXE-9104 §4.2)"
 	openaiPricing   = "developers.openai.com/api/docs/pricing, read 2026-11-30 (research TXE-9104 §4.1)"
 	vertexPricing   = "cloud.google.com/vertex-ai/generative-ai/pricing (model-garden/pricing, Veo), read 2026-11-30 (research TXE-9104 §4.2); video with audio"
+	klingPricing    = "kling.ai/document-api/pricing/base/video, Balance view, read 2026-11-30 (research TXE-9104 §4.3)"
 )
 
 // gptImagePrices are gpt-image-2.6's and 2.5's per-token prices, the same for sunburst and flare.
@@ -57,7 +58,7 @@ var gptImagePrices = map[string]float64{
 }
 
 // fliqModels is every model fliq sells or will sell on Google, OpenAI, Vertex, BytePlus and the
-// Jimeng proxy (TXE-9111). Kling is TXE-9110's and TXE-9112's.
+// Jimeng proxy (TXE-9111), and Kling's video models (TXE-9110). Kling's images are TXE-9122's.
 var fliqModels = []fliqModel{
 	{schemas.BytePlus, "dreamina-seedance-2-5-260628", video, map[string]float64{"output_cost_per_video_token": 1.07e-05}, byteplusPricing},
 	{schemas.BytePlus, "dreamina-seedance-2-5-flash-261115", video, map[string]float64{"output_cost_per_video_token": 7e-06}, byteplusPricing},
@@ -85,6 +86,33 @@ var fliqModels = []fliqModel{
 	{schemas.Vertex, "veo-3.1-generate-001", video, map[string]float64{"output_cost_per_second": 0.4, "output_cost_per_second_4k": 0.6}, vertexPricing},
 	{schemas.Vertex, "veo-3.1-fast-generate-001", video, map[string]float64{"output_cost_per_second": 0.1, "output_cost_per_second_1080p": 0.12, "output_cost_per_second_4k": 0.3}, vertexPricing},
 	{schemas.Vertex, "veo-3.1-lite-generate-001", video, map[string]float64{"output_cost_per_second": 0.05, "output_cost_per_second_1080p": 0.08}, vertexPricing},
+	{schemas.Kling, "kling-4.0", video, map[string]float64{
+		"output_cost_per_video_per_second_720p": 0.157, "output_cost_per_video_per_second_1080p": 0.235, "output_cost_per_video_per_second_4k": 0.549,
+		"output_cost_per_video_per_second_720p_video_in": 0.094, "output_cost_per_video_per_second_1080p_video_in": 0.141, "output_cost_per_video_per_second_4k_video_in": 0.329,
+		"output_cost_per_video_per_second_1080p_hdr": 0.047, "output_cost_per_video_per_second_4k_hdr": 0.078, "input_video_minimum_billed_seconds_per_output_second": 1,
+	}, klingPricing},
+	{schemas.Kling, "kling-4.0-flash", video, map[string]float64{
+		"output_cost_per_video_per_second_720p": 0.094, "output_cost_per_video_per_second_720p_video_in": 0.063, "input_video_minimum_billed_seconds_per_output_second": 1,
+	}, klingPricing},
+	{schemas.Kling, "kling-3.0-turbo", video, map[string]float64{"output_cost_per_video_per_second_720p": 0.112, "output_cost_per_video_per_second_1080p": 0.14}, klingPricing},
+	{schemas.Kling, "kling-3.0", video, map[string]float64{
+		"output_cost_per_video_per_second_720p": 0.084, "output_cost_per_video_per_second_1080p": 0.112, "output_cost_per_video_per_second_4k": 0.42,
+		"output_cost_per_video_per_second_720p_audio": 0.126, "output_cost_per_video_per_second_1080p_audio": 0.168, "output_cost_per_video_per_second_4k_audio": 0.42,
+	}, klingPricing},
+	{schemas.Kling, "kling-3.0-omni", video, map[string]float64{
+		"output_cost_per_video_per_second_720p": 0.084, "output_cost_per_video_per_second_1080p": 0.112, "output_cost_per_video_per_second_4k": 0.42,
+		"output_cost_per_video_per_second_720p_audio": 0.112, "output_cost_per_video_per_second_1080p_audio": 0.14, "output_cost_per_video_per_second_4k_audio": 0.42,
+		"output_cost_per_video_per_second_720p_video_in": 0.126, "output_cost_per_video_per_second_1080p_video_in": 0.168, "output_cost_per_video_per_second_4k_video_in": 0.42,
+	}, klingPricing},
+	{schemas.Kling, "kling-o1", video, map[string]float64{
+		"output_cost_per_video_per_second_720p": 0.084, "output_cost_per_video_per_second_1080p": 0.112,
+		"output_cost_per_video_per_second_720p_video_in": 0.126, "output_cost_per_video_per_second_1080p_video_in": 0.168,
+	}, klingPricing},
+	{schemas.Kling, "kling-2.6", video, map[string]float64{
+		"output_cost_per_video_per_second_720p": 0.042, "output_cost_per_video_per_second_1080p": 0.07,
+		"output_cost_per_video_per_second_1080p_audio": 0.14, "output_cost_per_video_per_second_1080p_audio_voice": 0.168,
+	}, klingPricing},
+	{schemas.Kling, "kling-2.5-turbo", video, map[string]float64{"output_cost_per_video_per_second_720p": 0.042, "output_cost_per_video_per_second_1080p": 0.07}, klingPricing},
 }
 
 // fliqAnswer is an answer of the shape the vendor returns for a request of requestType: video
@@ -93,6 +121,13 @@ var fliqModels = []fliqModel{
 func fliqAnswer(m fliqModel, requestType schemas.RequestType) *schemas.BifrostResponse {
 	extra := schemas.BifrostResponseExtraFields{RequestType: requestType, RoutingInfo: routingInfoFor(m.provider, m.model)}
 	switch {
+	case requestType == schemas.VideoGenerationRequest && m.provider == schemas.Kling:
+		// Kling's task object: the clip's duration and Units, no size (core/providers/kling).
+		return &schemas.BifrostResponse{VideoGenerationResponse: &schemas.BifrostVideoGenerationResponse{
+			Status: schemas.VideoStatusCompleted, Seconds: schemas.Ptr("5.1"),
+			Usage:  &schemas.VideoUsage{OutputSeconds: schemas.Ptr(5.1), VendorCost: &schemas.VendorCost{Amount: 3.5, Unit: schemas.VendorCostUnitUnit}},
+			Videos: []schemas.VideoOutput{{ContentType: "video/mp4"}}, ExtraFields: extra,
+		}}
 	case requestType == schemas.VideoGenerationRequest && m.provider == schemas.Vertex:
 		return &schemas.BifrostResponse{VideoGenerationResponse: &schemas.BifrostVideoGenerationResponse{
 			Status: schemas.VideoStatusCompleted, Seconds: schemas.Ptr("8"), Size: "1280x720",

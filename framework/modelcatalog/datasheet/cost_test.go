@@ -7541,19 +7541,12 @@ func TestCalculateVideoCostDetails_BillsEveryClip(t *testing.T) {
 	assert.InDelta(t, 3*8*0.30, details.Cost, 1e-12)
 }
 
-// klingVideoModels are the 8 on-sale Kling video models (research §6.3), as the kling provider
-// serves them.
-var klingVideoModels = []string{"kling-4.0", "kling-4.0-flash", "kling-3.0-turbo", "kling-3.0", "kling-3.0-omni", "kling-o1", "kling-2.6", "kling-2.5-turbo"}
-
-// TestBuiltinKlingVideoOverridesPriceEveryModel (TXE-9110): with no datasheet row and no operator
-// override, every on-sale Kling video model resolves a price for a video generation on the kling
-// provider, the lookup the budget gate admits a request by (plugins/governance unpricedbudget.go),
-// so it is never refused as model_unpriced. A model of another provider by the same name is not
-// priced by them.
-func TestBuiltinKlingVideoOverridesPriceEveryModel(t *testing.T) {
-	store := NewTestStore(nil)
-	for _, model := range klingVideoModels {
-		assert.Equal(t, Priced, store.PriceStatus(schemas.Kling, model, schemas.VideoGenerationRequest, nil), model)
+// TestKlingForkRowsPriceOnlyKlingVideo (TXE-9110): the Kling rows are filed under the kling
+// provider in video_generation mode (TestEveryFliqModelResolvesAPrice proves each is Priced), so
+// another provider's model of the same name, and a Kling image request, are not priced by them.
+func TestKlingForkRowsPriceOnlyKlingVideo(t *testing.T) {
+	store, _ := fliqStore(t)
+	for _, model := range []string{"kling-4.0", "kling-3.0", "kling-o1"} {
 		assert.Equal(t, Unpriced, store.PriceStatus(schemas.Replicate, model, schemas.VideoGenerationRequest, nil), model)
 		assert.Equal(t, Unpriced, store.PriceStatus(schemas.Kling, model, schemas.ImageGenerationRequest, nil), model)
 	}
@@ -7561,9 +7554,9 @@ func TestBuiltinKlingVideoOverridesPriceEveryModel(t *testing.T) {
 
 // TestCalculateVideoCostDetails_KlingPriceVariants (TXE-9110): every price variant of Kling's
 // pricing page in the Balance view (kling.ai/document-api/pricing/base/video, read 2026-11-30),
-// priced from the built-in overrides alone.
+// priced from the fork's Kling rows.
 func TestCalculateVideoCostDetails_KlingPriceVariants(t *testing.T) {
-	store := NewTestStore(nil)
+	store, _ := fliqStore(t)
 	yes, no := schemas.Ptr(true), schemas.Ptr(false)
 	for name, tc := range map[string]struct {
 		model        string
@@ -7626,10 +7619,11 @@ func TestCalculateVideoCostDetails_KlingPriceVariants(t *testing.T) {
 	}
 }
 
-// TestBuiltinKlingVideoOverridesYieldToTheOperator (TXE-9110): an operator override for a Kling
-// model wins over the built-in one, even in the global scope, below the built-in's provider scope.
-func TestBuiltinKlingVideoOverridesYieldToTheOperator(t *testing.T) {
-	store := NewTestStore(nil)
+// TestOperatorOverridePatchesAKlingForkRow (TXE-9110): an operator override for a Kling model
+// patches its fork row like any datasheet row, in any scope; the other Kling rows keep Kling's
+// prices.
+func TestOperatorOverridePatchesAKlingForkRow(t *testing.T) {
+	store, _ := fliqStore(t)
 	require.NoError(t, store.SetOverrides([]configstoreTables.TablePricingOverride{{
 		ID: "operator-kling", Name: "operator", ScopeKind: string(ScopeKindGlobal), MatchType: string(MatchTypeExact), Pattern: "kling-3.0",
 		RequestTypes: []schemas.RequestType{schemas.VideoGenerationRequest}, PricingPatchJSON: `{"output_cost_per_video_per_second_720p":1}`,
