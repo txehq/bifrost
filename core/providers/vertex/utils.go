@@ -193,6 +193,25 @@ func getVertexModelListingAPIHost(region string) string {
 	return fmt.Sprintf("%s-aiplatform.googleapis.com", region)
 }
 
+// apiURL is the address a Vertex API request is sent to: rawURL as the URL builders below make it,
+// or, when network_config.base_url is set, rawURL with its scheme and host replaced by that base and
+// its path and query kept (fork, TXE-9313). Every request to the Vertex API goes through it, so a
+// deployment can point the provider at a stand-in or a gateway of its own; Google's OAuth token
+// endpoints, Cloud Storage and URLs a response hands back are not the Vertex API and keep their host.
+func (provider *VertexProvider) apiURL(rawURL string) string {
+	if provider.apiBase == "" {
+		return rawURL
+	}
+	rest := rawURL
+	if i := strings.Index(rawURL, "://"); i >= 0 {
+		rest = rawURL[i+len("://"):]
+	}
+	if i := strings.IndexAny(rest, "/?"); i >= 0 {
+		return provider.apiBase + rest[i:]
+	}
+	return provider.apiBase
+}
+
 func getVertexAPIBaseURL(region string, apiVersion string) string {
 	return fmt.Sprintf("https://%s/%s", getVertexAPIHost(region), apiVersion)
 }

@@ -107,7 +107,7 @@ func (provider *VertexProvider) interactionCall(ctx *schemas.BifrostContext, key
 		}
 		req.Header.Set("Authorization", "Bearer "+token.AccessToken)
 	}
-	req.SetRequestURI(completeURL)
+	req.SetRequestURI(provider.apiURL(completeURL))
 
 	latency, bifrostErr, wait := providerUtils.MakeRequestWithContext(ctx, provider.client, req, resp)
 	defer wait()

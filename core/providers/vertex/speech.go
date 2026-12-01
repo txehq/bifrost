@@ -126,7 +126,7 @@ func (provider *VertexProvider) Speech(ctx *schemas.BifrostContext, key schemas.
 	for name, value := range headers {
 		req.Header.Set(name, value)
 	}
-	req.SetRequestURI(requestURL)
+	req.SetRequestURI(provider.apiURL(requestURL))
 	usedLargePayloadBody := providerUtils.ApplyLargePayloadRequestBody(ctx, req)
 	if !usedLargePayloadBody {
 		req.SetBody(jsonBody)
