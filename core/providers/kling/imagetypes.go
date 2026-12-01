@@ -68,6 +68,33 @@ func (r *KlingLegacyImageRequest) GetExtraParams() map[string]interface{} {
 	return nil
 }
 
+// Kling Image 4.0 long image contents item types (TXE-9319).
+const (
+	klingContentStyleReferImage   = "style_refer_image"
+	klingContentSubjectReferImage = "subject_refer_image"
+)
+
+// KlingLongImageRequest is the body of POST /long-image-generation/kling-4.0.
+type KlingLongImageRequest struct {
+	Contents []KlingImageContent    `json:"contents"`
+	Settings KlingLongImageSettings `json:"settings"`
+	Options  *KlingOptions          `json:"options,omitempty"`
+}
+
+// GetExtraParams implements providerUtils.RequestBodyWithExtraParams. It is always empty, as for
+// KlingImageRequest.
+func (r *KlingLongImageRequest) GetExtraParams() map[string]interface{} {
+	return nil
+}
+
+// KlingLongImageSettings are a long image's output settings: the skill (required), the ecommerce
+// length and the resolution.
+type KlingLongImageSettings struct {
+	Skill      string `json:"skill"`
+	Length     string `json:"length,omitempty"`
+	Resolution string `json:"resolution,omitempty"`
+}
+
 // KlingMultiImageRequest is the body of Image 2.1's POST /v1/images/multi-image2image.
 type KlingMultiImageRequest struct {
 	ModelName        string              `json:"model_name"`

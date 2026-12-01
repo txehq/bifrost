@@ -210,6 +210,7 @@ Kling makes images only as tasks, so the five image models on sale are served on
 | `kling-image-v2-1` | `kling-v2-1` | `/v1/images/multi-image2image` with two to four reference images, or a `scene_image` or `style_image` | not taken | 1 to 9 | no | the same without `auto` | 1 to 4 subject images, one scene and one style image | no |
 | `kling-image-o1` | `kling-image-o1` | `/v1/images/omni-image` | `1K` (default), `2K` | 1 to 9 | no | with `auto` | up to 10 with the elements | yes |
 | `kling-image-v3-omni` | `kling-v3-omni` | `/v1/images/omni-image` | `1K` (default), `2K`, `4K` | 1 to 9 | 2 to 9, or `auto` | with `auto` | up to 10 with the elements | yes |
+| `kling-image-4.0-long` | `kling-4.0` | `/long-image-generation/kling-4.0` (see [Long image](#long-image)) | `1K` (default), `2K` | 1 | no | not taken | ecommerce 1 to 3; webpage one style and one subject image | no |
 
 ### Request conversion
 
@@ -243,6 +244,21 @@ The task id is `{Kling task id}|{model}|{images asked for}`, URL-encoded, with t
 | `billing[]` records with `charge_type: "unit"`, summed; legacy `final_unit_deduction` | `usage.vendor_cost{amount, unit: "unit"}` |
 | a failed task whose message names the platform's content risk control | `content_filter{filtered_count: <images asked for>, reasons: [message]}` |
 
+### Long image
+
+`kling-image-4.0-long` serves Kling Image 4.0's long image (Kling's API reference, `api/image/4-0/long-image-generation`, read 2026-12-01): one complete long image per request, on `POST /long-image-generation/kling-4.0`, queried by `GET /tasks?task_ids=` like Image 4.0. It takes these unified image fields, which only the kling provider declares (core refuses them for every other provider):
+
+| Bifrost field | Kling field |
+|---------------|-------------|
+| `long_image_skill`: `ecommerce` (a product detail page) or `webpage` (a webpage design), required | `settings.skill` |
+| `long_image_length`: `short`, `medium` (Kling's default) or `long`, ecommerce only | `settings.length` |
+| `resolution`: `1K` (Kling's default) or `2K` | `settings.resolution` |
+| `input_images`, 1 to 3 and required for ecommerce, not taken for webpage | `contents[{type: "refer_image", id: "image_N"}]` |
+| `style_image`, webpage only, one image | `contents[{type: "style_refer_image", id: "style_image"}]` |
+| `subject_image`, webpage only, one image | `contents[{type: "subject_refer_image", id: "subject_image"}]` |
+
+The prompt refers to the inputs as `@image_1`, `@style_image` and `@subject_image`. `n` other than 1, `aspect_ratio`, a series, elements, a scene image and a negative prompt are refused with `400` `caller_unsupported_parameter`, as is a missing skill or one skill's inputs on the other.
+
 ### Pricing
 
-The upstream datasheet has no Kling row, so Bifrost adds the five models' rows itself at sync (`framework/modelcatalog/datasheet/forkrows.go`); an operator pricing override patches them like any other row. The rows carry Kling's image pricing page in the Balance view (2026-11-30): Image 4.0 $0.003 per reference image or element and $0.063, $0.094 and $0.157 per output image at 2K, 4K and 8K; Image 3.0 and O1 $0.028; Image 3.0 Omni $0.028 at 1K and 2K and $0.056 at 4K; Image 2.1 $0.014, $0.028 an image made from one reference image, and $0.056 an image made on its multi-image route (two or more reference inputs, scene and style images counted). A create is billed for the images it asks for (`n`, or `series_amount`, `auto` at the model's largest series), at the resolution it asks for or the model's default.
+The upstream datasheet has no Kling row, so Bifrost adds the six image models' rows itself at sync (`framework/modelcatalog/datasheet/forkrows.go`); an operator pricing override patches them like any other row. The rows carry Kling's image pricing page in the Balance view (2026-11-30): Image 4.0 $0.003 per reference image or element and $0.063, $0.094 and $0.157 per output image at 2K, 4K and 8K; Image 3.0 and O1 $0.028; Image 3.0 Omni $0.028 at 1K and 2K and $0.056 at 4K; Image 2.1 $0.014, $0.028 an image made from one reference image, and $0.056 an image made on its multi-image route (two or more reference inputs, scene and style images counted); the Image 4.0 long image $0.549 and $0.596 for a webpage design at 1K and 2K, and for an ecommerce detail page $0.235 and $0.282 short, $0.470 and $0.549 medium, $0.784 and $0.862 long, its reference images not billed. A create is billed for the images it asks for (`n`, or `series_amount`, `auto` at the model's largest series), at the resolution it asks for or the model's default.

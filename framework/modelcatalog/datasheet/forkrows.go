@@ -134,6 +134,20 @@ var forkRows = []forkRow{
 		evidence: "TXE-9122. kling.ai/document-api/pricing/base/image, Balance view, read 2026-11-30: Kling Image 4.0, single images and series alike, $0.063 an image at 2K, $0.094 at 4K, $0.157 at 8K, and $0.003 for each reference image or element.",
 	},
 	{
+		model: "kling-image-4.0-long",
+		entry: Entry{BaseModel: "kling-image-4.0-long", Provider: "kling", Mode: "image_generation", Options: Options{
+			OutputCostPerImageWebpage1K:         schemas.Ptr(0.549),
+			OutputCostPerImageWebpage2K:         schemas.Ptr(0.596),
+			OutputCostPerImageEcommerceShort1K:  schemas.Ptr(0.235),
+			OutputCostPerImageEcommerceShort2K:  schemas.Ptr(0.282),
+			OutputCostPerImageEcommerceMedium1K: schemas.Ptr(0.470),
+			OutputCostPerImageEcommerceMedium2K: schemas.Ptr(0.549),
+			OutputCostPerImageEcommerceLong1K:   schemas.Ptr(0.784),
+			OutputCostPerImageEcommerceLong2K:   schemas.Ptr(0.862),
+		}},
+		evidence: "TXE-9319. kling.ai/document-api/pricing/base/image, Balance view, read 2026-11-30: Kling Image 4.0 long image, one image per request; webpage design $0.549 at 1K, $0.596 at 2K; ecommerce detail page short $0.235/$0.282, medium $0.470/$0.549, long $0.784/$0.862 at 1K/2K.",
+	},
+	{
 		model: "kling-image-v3",
 		entry: Entry{BaseModel: "kling-image-v3", Provider: "kling", Mode: "image_generation", Options: Options{
 			OutputCostPerImage: schemas.Ptr(0.028),

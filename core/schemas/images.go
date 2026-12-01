@@ -63,6 +63,9 @@ type ImageGenerationParameters struct {
 	Resolution        TolerantString         `json:"resolution,omitempty"`   // fork (TXE-6518): unified resolution tier, e.g. "1K", "2K", "4K"; see UnifiedImageFields
 	SceneImage        *string                `json:"scene_image,omitempty"`  // fork (TXE-9122): one scene reference image, base64 or URL
 	StyleImage        *string                `json:"style_image,omitempty"`  // fork (TXE-9122): one style reference image, base64 or URL
+	SubjectImage      *string                `json:"subject_image,omitempty"`     // fork (TXE-9319): one subject reference image, base64 or URL
+	LongImageSkill    *string                `json:"long_image_skill,omitempty"`  // fork (TXE-9319): a long image's skill, e.g. "ecommerce", "webpage"
+	LongImageLength   *string                `json:"long_image_length,omitempty"` // fork (TXE-9319): a long image's length, e.g. "short", "medium", "long"
 	ExtraParams       map[string]interface{} `json:"-"`
 }
 
@@ -584,6 +587,10 @@ type ImageGenerationResponseParameters struct {
 	NumInferenceSteps *int      `json:"num_inference_steps,omitempty"`
 	FinishReasons     []*string `json:"finish_reasons,omitempty"`
 	Seeds             []int     `json:"seeds,omitempty"`
+	// LongImageSkill and LongImageLength are a long image create's pricing dimensions (fork,
+	// TXE-9319, Kling Image 4.0's long image), set by the provider, never serialised.
+	LongImageSkill  string `json:"-"`
+	LongImageLength string `json:"-"`
 }
 
 type ImageData struct {

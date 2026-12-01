@@ -2306,12 +2306,25 @@ const klingImageCount = (resultType, seriesAmount, n) => {
 	if (resultType === "series") return seriesAmount === "auto" ? 3 : (seriesAmount ?? 4);
 	return n ?? 1;
 };
-const klingImagePrompt = (path, body) => (path === KLING_IMAGE_40_PATH
+// Kling Image 4.0's long image (TXE-9319): one image, Units by skill, ecommerce length and tier
+// (pricing/base/image, Unit view).
+const KLING_LONG_IMAGE_PATH = "/long-image-generation/kling-4.0";
+const KLING_LONG_IMAGE_UNITS = {
+	webpage: { "1k": 140, "2k": 152 },
+	short: { "1k": 60, "2k": 72 },
+	medium: { "1k": 120, "2k": 140 },
+	long: { "1k": 200, "2k": 220 },
+};
+const klingImagePrompt = (path, body) => (path === KLING_IMAGE_40_PATH || path === KLING_LONG_IMAGE_PATH
 	? (body?.contents || []).find((c) => c.type === "prompt")?.text
 	: body?.prompt) || "";
 const klingImageCreate = (path, body) => {
 	let task;
-	if (path === KLING_IMAGE_40_PATH) {
+	if (path === KLING_LONG_IMAGE_PATH) {
+		const settings = body?.settings || {};
+		const shape = settings.skill === "webpage" ? "webpage" : (settings.length || "medium");
+		task = { kind: "new", count: 1, units: KLING_LONG_IMAGE_UNITS[shape][settings.resolution || "1k"], series: false, externalID: body?.options?.external_task_id || "" };
+	} else if (path === KLING_IMAGE_40_PATH) {
 		const settings = body?.settings || {};
 		const count = klingImageCount(settings.result_type, settings.series_amount, settings.n);
 		const references = (body?.contents || []).filter((c) => c.type === "refer_image" || c.type === "element").length;
@@ -3485,7 +3498,7 @@ const handleRequest = (req, res) => {
 				const taskID = prompt.includes("[pro-mode]") ? KLING_PRO_MODE_TASK_ID : KLING_TASK_ID;
 				return send(200, {}, klingEnvelope({ id: taskID, status: "submitted", create_time: 1781080778802, update_time: 1781080778802, external_id: body?.options?.external_task_id || "" }));
 			}
-			if (req.method === "POST" && [KLING_IMAGE_40_PATH, "/v1/images/generations", "/v1/images/omni-image", "/v1/images/multi-image2image"].includes(path)) {
+			if (req.method === "POST" && [KLING_IMAGE_40_PATH, KLING_LONG_IMAGE_PATH, "/v1/images/generations", "/v1/images/omni-image", "/v1/images/multi-image2image"].includes(path)) {
 				if (/blocked/.test(klingImagePrompt(path, body))) {
 					return send(400, {}, JSON.stringify({ code: 1301, message: "The content you uploaded appears to violate the community guidelines", request_id: "kling-fixture-1301" }));
 				}

@@ -13037,7 +13037,7 @@ var nestedPriceProbeModels = map[schemas.ModelProvider][]string{
 	schemas.Azure: {"MAI-Image-2.5"},
 	// Kling's images are served only on the image task routes (TXE-9122): Image 4.0 nests its
 	// settings, the legacy generations and omni-image endpoints take them at the top level.
-	schemas.Kling: {"kling-image-4.0", "kling-image-v3", "kling-image-v3-omni"},
+	schemas.Kling: {"kling-image-4.0", "kling-image-v3", "kling-image-v3-omni", "kling-image-4.0-long"},
 }
 
 // voicelessVariant asks a probe for its operation with no voice at all. Every speech variant

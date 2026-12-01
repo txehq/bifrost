@@ -9163,6 +9163,45 @@ func TestCalculateCost_KlingImageForkRowsPriceEveryVariant(t *testing.T) {
 	}
 }
 
+// TXE-9319: a Kling Image 4.0 long image create is priced from the fork row by its skill, its
+// ecommerce length and its resolution tier, one image, at Kling's Balance-view prices; the
+// reference images it sends are not billed.
+func TestCalculateCost_KlingLongImagePricedBySkillLengthAndTier(t *testing.T) {
+	s := testStoreWithPricing(nil)
+	rows, _ := datasheetRows(map[string]Entry{})
+	s.applyPricingRows(rows)
+	create := func(skill, length, resolution string, inputs int) *schemas.BifrostResponse {
+		return &schemas.BifrostResponse{ImageTaskResponse: &schemas.BifrostImageTaskResponse{
+			Status: schemas.VideoStatusQueued, Data: []schemas.TaskArtifact{}, BilledImages: 1, BilledInputImages: inputs,
+			BilledParameters: &schemas.ImageGenerationResponseParameters{Resolution: resolution, LongImageSkill: skill, LongImageLength: length},
+			ExtraFields: schemas.BifrostResponseExtraFields{
+				RequestType: schemas.ImageGenerationTaskRequest,
+				RoutingInfo: routingInfoFor(schemas.Kling, "kling-image-4.0-long"),
+			},
+		}}
+	}
+	cases := []struct {
+		skill, length, resolution string
+		inputs                    int
+		want                      float64
+	}{
+		{"webpage", "", "1K", 2, 0.549},
+		{"webpage", "", "2K", 0, 0.596},
+		{"ecommerce", "short", "1K", 1, 0.235},
+		{"ecommerce", "short", "2K", 3, 0.282},
+		{"ecommerce", "medium", "1K", 1, 0.470},
+		{"ecommerce", "medium", "2K", 2, 0.549},
+		{"ecommerce", "long", "1K", 1, 0.784},
+		{"ecommerce", "long", "2K", 1, 0.862},
+	}
+	for _, tc := range cases {
+		t.Run(tc.skill+"/"+tc.length+"/"+tc.resolution, func(t *testing.T) {
+			assert.InDelta(t, tc.want, s.CalculateCost(create(tc.skill, tc.length, tc.resolution, tc.inputs), nil), 1e-9)
+		})
+	}
+	assert.Equal(t, Priced, s.PriceStatus(schemas.Kling, "kling-image-4.0-long", schemas.ImageGenerationTaskRequest, nil))
+}
+
 // TXE-9122: an image made from input images takes output_cost_per_image_with_input_images ahead of
 // every other per-image rate; one made from a prompt alone never does.
 func TestComputeImageOutputCost_WithInputImagesRate(t *testing.T) {

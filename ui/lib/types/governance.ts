@@ -745,6 +745,14 @@ export interface PricingOverridePatch {
 	output_cost_per_image_8K?: number;
 	output_cost_per_image_with_input_images?: number;
 	output_cost_per_image_with_multiple_input_images?: number;
+	output_cost_per_image_webpage_1K?: number;
+	output_cost_per_image_webpage_2K?: number;
+	output_cost_per_image_ecommerce_short_1K?: number;
+	output_cost_per_image_ecommerce_short_2K?: number;
+	output_cost_per_image_ecommerce_medium_1K?: number;
+	output_cost_per_image_ecommerce_medium_2K?: number;
+	output_cost_per_image_ecommerce_long_1K?: number;
+	output_cost_per_image_ecommerce_long_2K?: number;
 	output_cost_per_image_512?: number;
 	output_cost_per_image_1024?: number;
 	output_cost_per_image_1536?: number;

@@ -928,6 +928,7 @@ func (s *Store) computeCostFromInput(input costInput, routingInfo schemas.Routin
 		schemas.ImageGenerationTaskRequest, schemas.ImageEditTaskRequest:
 		cost = computeImageCost(pricing, input.imageUsage, imageRequestShape{
 			size: input.imageSize, quality: input.imageQuality, resolution: input.imageResolution, steps: input.imageSteps,
+			longSkill: input.imageLongSkill, longLength: input.imageLongLength,
 		}, input.tier)
 	case schemas.VideoGenerationRequest, schemas.VideoRemixRequest, schemas.VideoEditRequest:
 		// A video response does not carry the request's audio flag, so the per-request price
@@ -1124,6 +1125,8 @@ func extractCostInput(result *schemas.BifrostResponse) costInput {
 			input.imageQuality = params.Quality
 			input.imageResolution = params.Resolution
 			input.imageSteps = params.NumInferenceSteps
+			input.imageLongSkill = params.LongImageSkill
+			input.imageLongLength = params.LongImageLength
 		}
 
 	case result.ImageGenerationStreamResponse != nil:
@@ -2148,6 +2151,35 @@ type imageRequestShape struct {
 	quality    string
 	resolution string // fork (TXE-7356): "1K", "2K", "0.5K", "512", ...
 	steps      *int   // fork (TXE-7356)
+	longSkill  string // fork (TXE-9319): a long image's skill, "ecommerce" or "webpage"; "" for any other image
+	longLength string // fork (TXE-9319): an ecommerce long image's length
+}
+
+// longImageRate returns the per-image rate of a long image (fork, TXE-9319, Kling Image 4.0) for
+// its skill, ecommerce length and resolution tier ("1K" when the request named none, Kling's
+// default), or nil for an image that is not a long image or a shape the row does not price.
+func longImageRate(pricing *configstoreTables.TableModelPricing, shape imageRequestShape) *float64 {
+	twoK := strings.EqualFold(strings.TrimSpace(shape.resolution), "2K")
+	pick := func(oneKRate, twoKRate *float64) *float64 {
+		if twoK {
+			return twoKRate
+		}
+		return oneKRate
+	}
+	switch shape.longSkill {
+	case "webpage":
+		return pick(pricing.OutputCostPerImageWebpage1K, pricing.OutputCostPerImageWebpage2K)
+	case "ecommerce":
+		switch shape.longLength {
+		case "short":
+			return pick(pricing.OutputCostPerImageEcommerceShort1K, pricing.OutputCostPerImageEcommerceShort2K)
+		case "medium":
+			return pick(pricing.OutputCostPerImageEcommerceMedium1K, pricing.OutputCostPerImageEcommerceMedium2K)
+		case "long":
+			return pick(pricing.OutputCostPerImageEcommerceLong1K, pricing.OutputCostPerImageEcommerceLong2K)
+		}
+	}
+	return nil
 }
 
 // computeImageInputCost calculates input cost: tokens first, then per-pixel, then per-image count fallback.
@@ -2236,8 +2268,12 @@ func computeImageOutputCost(pricing *configstoreTables.TableModelPricing, imageU
 	// TXE-9122: Kling Image 2.1 bills image-to-image at twice its text-to-image rate).
 	// An image made from two or more input images takes its own rate first (Kling Image 2.1's
 	// multi-image route).
+	// A long image is priced by its skill and length alone (TXE-9319).
 	var perImageRate *float64
-	if imageUsage.NumInputImages >= 2 {
+	if shape.longSkill != "" {
+		perImageRate = longImageRate(pricing, shape)
+	}
+	if perImageRate == nil && imageUsage.NumInputImages >= 2 {
 		perImageRate = pricing.OutputCostPerImageWithMultipleInputImages
 	}
 	if perImageRate == nil && imageUsage.NumInputImages > 0 {

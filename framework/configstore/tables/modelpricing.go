@@ -237,6 +237,14 @@ type TableModelPricing struct {
 	OutputCostPerImage8K                                  *float64 `gorm:"default:null;column:output_cost_per_image_8k" json:"output_cost_per_image_8K,omitempty"`
 	OutputCostPerImageWithInputImages                     *float64 `gorm:"default:null;column:output_cost_per_image_with_input_images" json:"output_cost_per_image_with_input_images,omitempty"`
 	OutputCostPerImageWithMultipleInputImages             *float64 `gorm:"default:null;column:output_cost_per_image_with_multiple_input_images" json:"output_cost_per_image_with_multiple_input_images,omitempty"`
+	OutputCostPerImageWebpage1K                           *float64 `gorm:"default:null;column:output_cost_per_image_webpage_1k" json:"output_cost_per_image_webpage_1K,omitempty"`
+	OutputCostPerImageWebpage2K                           *float64 `gorm:"default:null;column:output_cost_per_image_webpage_2k" json:"output_cost_per_image_webpage_2K,omitempty"`
+	OutputCostPerImageEcommerceShort1K                    *float64 `gorm:"default:null;column:output_cost_per_image_ecommerce_short_1k" json:"output_cost_per_image_ecommerce_short_1K,omitempty"`
+	OutputCostPerImageEcommerceShort2K                    *float64 `gorm:"default:null;column:output_cost_per_image_ecommerce_short_2k" json:"output_cost_per_image_ecommerce_short_2K,omitempty"`
+	OutputCostPerImageEcommerceMedium1K                   *float64 `gorm:"default:null;column:output_cost_per_image_ecommerce_medium_1k" json:"output_cost_per_image_ecommerce_medium_1K,omitempty"`
+	OutputCostPerImageEcommerceMedium2K                   *float64 `gorm:"default:null;column:output_cost_per_image_ecommerce_medium_2k" json:"output_cost_per_image_ecommerce_medium_2K,omitempty"`
+	OutputCostPerImageEcommerceLong1K                     *float64 `gorm:"default:null;column:output_cost_per_image_ecommerce_long_1k" json:"output_cost_per_image_ecommerce_long_1K,omitempty"`
+	OutputCostPerImageEcommerceLong2K                     *float64 `gorm:"default:null;column:output_cost_per_image_ecommerce_long_2k" json:"output_cost_per_image_ecommerce_long_2K,omitempty"`
 	OutputCostPerImageRes512                              *float64 `gorm:"default:null;column:output_cost_per_image_512" json:"output_cost_per_image_512,omitempty"`
 	OutputCostPerImageRes1024                             *float64 `gorm:"default:null;column:output_cost_per_image_1024" json:"output_cost_per_image_1024,omitempty"`
 	OutputCostPerImageRes1536                             *float64 `gorm:"default:null;column:output_cost_per_image_1536" json:"output_cost_per_image_1536,omitempty"`

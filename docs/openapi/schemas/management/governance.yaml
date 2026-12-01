@@ -2844,6 +2844,38 @@ PricingPatch:
       type: number
       minimum: 0
       description: Per image of a request that sent two or more input images; selected ahead of output_cost_per_image_with_input_images.
+    output_cost_per_image_webpage_1K:
+      type: number
+      minimum: 0
+      description: Per webpage long image (long_image_skill webpage) at the 1K tier, the default.
+    output_cost_per_image_webpage_2K:
+      type: number
+      minimum: 0
+      description: Per webpage long image at the 2K tier.
+    output_cost_per_image_ecommerce_short_1K:
+      type: number
+      minimum: 0
+      description: Per ecommerce long image (long_image_skill ecommerce) of length short at the 1K tier.
+    output_cost_per_image_ecommerce_short_2K:
+      type: number
+      minimum: 0
+      description: Per ecommerce long image of length short at the 2K tier.
+    output_cost_per_image_ecommerce_medium_1K:
+      type: number
+      minimum: 0
+      description: Per ecommerce long image of length medium (the default) at the 1K tier.
+    output_cost_per_image_ecommerce_medium_2K:
+      type: number
+      minimum: 0
+      description: Per ecommerce long image of length medium at the 2K tier.
+    output_cost_per_image_ecommerce_long_1K:
+      type: number
+      minimum: 0
+      description: Per ecommerce long image of length long at the 1K tier.
+    output_cost_per_image_ecommerce_long_2K:
+      type: number
+      minimum: 0
+      description: Per ecommerce long image of length long at the 2K tier.
     output_cost_per_image_512:
       type: number
       minimum: 0
