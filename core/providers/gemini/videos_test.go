@@ -780,6 +780,8 @@ func BenchmarkVeoVideoGenerationRequest(b *testing.B) {
 	unified.Params.ReferenceImages = schemas.VideoReferenceImages{"gs://frames/ref.png"}
 	unified.Params.OutputStorageURI = schemas.Ptr("gs://out/task_1/")
 	unified.Params.ExtraParams = map[string]any{"aspect_ratio": "9:16", "resolution": "1080p", "last_frame": "gs://frames/last.png", "reference_images": []any{"gs://frames/ref.png"}, "fps": float64(24)}
+	personGeneration := base()
+	personGeneration.Params.ExtraParams = map[string]any{"person_generation": "dont_allow"}
 
 	for _, tc := range []struct {
 		name    string
@@ -789,6 +791,8 @@ func BenchmarkVeoVideoGenerationRequest(b *testing.B) {
 		{"no_extra_params", base(), gemini.ToGeminiVideoGenerationRequest},
 		{"four_extra_params", withExtras, gemini.ToGeminiVideoGenerationRequest},
 		{"vertex_unified_fields", unified, gemini.ToVertexVideoGenerationRequest},
+		{"vertex_no_extra_params", base(), gemini.ToVertexVideoGenerationRequest},
+		{"vertex_person_generation", personGeneration, gemini.ToVertexVideoGenerationRequest},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			b.ReportAllocs()
