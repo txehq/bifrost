@@ -1056,6 +1056,126 @@
           }
         }
       ]
+    },
+    {
+      "name": "417.17 vertex/veo-3.1-fast-generate-001 POST /v1/videos sends Tokun's person_generation as parameters.personGeneration, disallow as dont_allow (vertex veo contract, person generation)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"vertex/veo-3.1-fast-generate-001\",\n  \"prompt\": \"a paper boat on a pond\",\n  \"seconds\": \"8\",\n  \"person_generation\": \"disallow\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('vertexEndpointFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "} else {",
+              "  pm.sendRequest({ url: 'http://127.0.0.1:8792/__reset', method: 'POST' }, function () {});",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the create is accepted', function () { pm.expect(pm.response.code, pm.response.text().slice(0, 400)).to.equal(200); });",
+              "pm.sendRequest({ url: 'http://127.0.0.1:8792/__connects', method: 'GET' }, function (err, res) {",
+              "  pm.test('fixture reachable', function () { pm.expect(err, String(err)).to.equal(null); });",
+              "  var calls = (res.json().data || []).reduce(function (all, c) { return all.concat(c.requests); }, []).filter(function (q) { return q.method === 'POST' && /:predictLongRunning/.test(q.path); });",
+              "  pm.test('exactly one :predictLongRunning call reached Vertex', function () { pm.expect(calls.length, JSON.stringify(calls.map(function (c) { return c.host + c.path; }))).to.equal(1); });",
+              "  var sent = JSON.parse(calls[0].body);",
+              "  pm.test('parameters.personGeneration is dont_allow, the value Vertex names, and person_generation is not sent as well', function () {",
+              "    pm.expect(sent.parameters.personGeneration, calls[0].body).to.equal('dont_allow');",
+              "    pm.expect(Object.keys(sent).sort(), calls[0].body).to.eql(['instances', 'parameters']);",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "417.18 [EXPECT-400] vertex/veo-3.1-generate-001 POST /v1/videos refuses a person_generation Veo 3.1 does not take, before any call (vertex veo contract, person generation)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"vertex/veo-3.1-generate-001\",\n  \"prompt\": \"a paper boat on a pond\",\n  \"seconds\": \"8\",\n  \"person_generation\": \"allow_all\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/videos",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "videos"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('vertexEndpointFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "} else {",
+              "  pm.sendRequest({ url: 'http://127.0.0.1:8792/__reset', method: 'POST' }, function () {});",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('refused 400 caller_unsupported_parameter naming person_generation', function () {",
+              "  pm.expect(pm.response.code, pm.response.text().slice(0, 400)).to.equal(400);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields && j.extra_fields.error_type, pm.response.text()).to.equal('caller_unsupported_parameter');",
+              "  pm.expect(j.error && j.error.param, pm.response.text()).to.equal('person_generation');",
+              "});",
+              "pm.sendRequest({ url: 'http://127.0.0.1:8792/__connects', method: 'GET' }, function (err, res) {",
+              "  pm.test('fixture reachable', function () { pm.expect(err, String(err)).to.equal(null); });",
+              "  var calls = (res.json().data || []).reduce(function (all, c) { return all.concat(c.requests); }, []).filter(function (q) { return /:predictLongRunning/.test(q.path); });",
+              "  pm.test('no call reached Vertex', function () { pm.expect(calls.length, JSON.stringify(calls.map(function (c) { return c.host + c.path; }))).to.equal(0); });",
+              "});"
+            ]
+          }
+        }
+      ]
     }
   ]
 }
