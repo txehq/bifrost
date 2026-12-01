@@ -343,9 +343,10 @@ func TestToVertexVideoGenerationRequest_StorageURI(t *testing.T) {
 	requireUnsupportedVideoParam(t, err, "output_storage_uri")
 }
 
-// TXE-9320: Tokun's unified person_generation reaches Vertex as parameters.personGeneration with a
-// value each Veo 3.1 model takes; any other value is refused before the call. Vertex's own name is
-// taken too, and an absent value sends nothing, so Vertex applies its default.
+// TXE-9320: Tokun's unified person_generation reaches Vertex as parameters.personGeneration exactly
+// as given, for every Veo model: Tokun's catalog decides the values, so Bifrost neither refuses nor
+// rewrites one. Vertex's own name is taken too, and an absent value sends nothing, so Vertex applies
+// its default.
 func TestToVertexVideoGenerationRequest_PersonGeneration(t *testing.T) {
 	request := func(model string, extra map[string]any) *schemas.BifrostVideoGenerationRequest {
 		return &schemas.BifrostVideoGenerationRequest{
@@ -354,37 +355,29 @@ func TestToVertexVideoGenerationRequest_PersonGeneration(t *testing.T) {
 			Params: &schemas.VideoGenerationParameters{ExtraParams: extra},
 		}
 	}
-	veo31 := []string{"veo-3.1-generate-001", "veo-3.1-fast-generate-001", "veo-3.1-lite-generate-001"}
-	for _, model := range veo31 {
-		for given, sent := range map[string]string{"allow_adult": "allow_adult", "dont_allow": "dont_allow", "disallow": "dont_allow"} {
+	models := []string{"veo-3.1-generate-001", "veo-3.1-fast-generate-001", "veo-3.1-lite-generate-001", "veo-2.0-generate-001"}
+	for _, model := range models {
+		for _, given := range []string{"allow_adult", "dont_allow", "disallow", "allowAll", "allow_all"} {
 			for _, key := range []string{"person_generation", "personGeneration"} {
 				body := veoBody(t, true, request(model, map[string]any{key: given}))
-				assert.Equal(t, sent, providerUtils.GetJSONField(body, "parameters.personGeneration").String(), "%s %s=%s: %s", model, key, given, body)
+				assert.Equal(t, given, providerUtils.GetJSONField(body, "parameters.personGeneration").String(), "%s %s=%s: %s", model, key, given, body)
 				assert.False(t, providerUtils.GetJSONField(body, key).Exists(), "%s is also sent at the top level: %s", key, body)
 			}
 		}
-		body := veoBody(t, true, request(model, nil))
-		assert.False(t, providerUtils.GetJSONField(body, "parameters.personGeneration").Exists(), "%s sends a person generation nobody asked for: %s", model, body)
-
-		for _, refused := range []string{"allow_all", "allowAll", "ALLOW_ADULT", ""} {
-			_, err := gemini.ToVertexVideoGenerationRequest(request(model, map[string]any{"person_generation": refused}))
-			if refused == "" {
-				require.NoError(t, err, "an empty person_generation is the same as none")
-				continue
-			}
-			requireUnsupportedVideoParam(t, err, "person_generation")
+		for _, absent := range []map[string]any{nil, {"person_generation": ""}} {
+			body := veoBody(t, true, request(model, absent))
+			assert.False(t, providerUtils.GetJSONField(body, "parameters.personGeneration").Exists(), "%s sends a person generation nobody asked for: %s", model, body)
 		}
+
+		// The field itself must be well formed: one value, and a string.
 		_, err := gemini.ToVertexVideoGenerationRequest(request(model, map[string]any{"person_generation": "allow_adult", "personGeneration": "dont_allow"}))
 		requireUnsupportedVideoParam(t, err, "person_generation")
 		_, err = gemini.ToVertexVideoGenerationRequest(request(model, map[string]any{"person_generation": 1}))
 		requireUnsupportedVideoParam(t, err, "person_generation")
 	}
 
-	// Another Veo model on Vertex is sent the value as given, as before TXE-9320.
-	body := veoBody(t, true, request("veo-2.0-generate-001", map[string]any{"person_generation": "allow_all"}))
-	assert.Equal(t, "allow_all", providerUtils.GetJSONField(body, "parameters.personGeneration").String(), "%s", body)
 	// The Gemini API path is unchanged: its own name only.
-	body = veoBody(t, false, request("veo-3.1-generate-preview", map[string]any{"personGeneration": "allow_all"}))
+	body := veoBody(t, false, request("veo-3.1-generate-preview", map[string]any{"personGeneration": "allow_all"}))
 	assert.Equal(t, "allow_all", providerUtils.GetJSONField(body, "parameters.personGeneration").String(), "%s", body)
 }
 

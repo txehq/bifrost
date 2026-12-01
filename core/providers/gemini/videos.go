@@ -115,35 +115,6 @@ func (e veoExtras) unifiedString(param, typed string, keys ...string) (*string, 
 	return &out, nil
 }
 
-// vertexVeo31PersonGeneration is the personGeneration a Veo 3.1 model on Vertex takes, by the
-// value a caller may send (fork, TXE-9320). Vertex's REST reference for VideoGenerationModelParams
-// (read 2026-12-01) names dont_allow and allow_adult, the default, and its text-to-video guide spells
-// the first "disallow", so both are taken and sent as dont_allow. Neither page offers an all-ages
-// value for Veo 3.1 (only the REST enum names allowAll), and neither tells veo-3.1-generate-001,
-// veo-3.1-fast-generate-001 and veo-3.1-lite-generate-001 apart, so the three take the same set.
-var vertexVeo31PersonGeneration = map[string]string{
-	"allow_adult": "allow_adult",
-	"dont_allow":  "dont_allow",
-	"disallow":    "dont_allow",
-}
-
-// vertexVeoPersonGeneration reads Tokun's unified person_generation, or Vertex's own
-// personGeneration, into parameters.personGeneration on Vertex (fork, TXE-9320). A Veo 3.1 model
-// takes the values in vertexVeo31PersonGeneration, and any other is refused naming
-// person_generation before any call. Another Veo model is sent the value as given, as before.
-// Absent, nothing is sent and Vertex applies its default, allow_adult.
-func vertexVeoPersonGeneration(model string, extras veoExtras) (*string, error) {
-	given, err := extras.unifiedString("person_generation", "", "person_generation", "personGeneration")
-	if err != nil || given == nil || !strings.HasPrefix(model, "veo-3.1") {
-		return given, err
-	}
-	sent, ok := vertexVeo31PersonGeneration[*given]
-	if !ok {
-		return nil, unsupportedVideoParam("person_generation", "person_generation %q is not a value %s takes on Vertex: allow_adult (the default) or dont_allow", *given, model)
-	}
-	return &sent, nil
-}
-
 // veoImage converts a unified frame or reference image (a data URL, or a URL) into the vendor's
 // image object. Veo takes bytes; on Vertex it also takes a Cloud Storage URI. Anything else is
 // refused naming param, never sent without its image (fork, TXE-6537, contract C4: before, an
@@ -503,7 +474,10 @@ func toVeoVideoGenerationRequest(bifrostReq *schemas.BifrostVideoGenerationReque
 
 		params.SampleCount = extras.intPtr("sampleCount")
 		if vertex {
-			if params.PersonGeneration, err = vertexVeoPersonGeneration(bifrostReq.Model, extras); err != nil {
+			// Tokun's person_generation (or Vertex's own personGeneration) is sent as given (fork,
+			// TXE-9320): Tokun's catalog decides which values a model takes, so Bifrost neither
+			// refuses nor rewrites one. Absent, Vertex applies its default.
+			if params.PersonGeneration, err = extras.unifiedString("person_generation", "", "person_generation", "personGeneration"); err != nil {
 				return nil, err
 			}
 		} else {
