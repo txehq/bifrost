@@ -501,6 +501,17 @@ type Options struct {
 	// output_cost_per_image_with_input_images.
 	OutputCostPerImageWithMultipleInputImages *float64 `json:"output_cost_per_image_with_multiple_input_images,omitempty"`
 
+	// Costs - Image, long image (fork, TXE-9319, Kling Image 4.0's long image): one rate per skill,
+	// ecommerce length and resolution tier, read only for a create that names its skill.
+	OutputCostPerImageWebpage1K         *float64 `json:"output_cost_per_image_webpage_1K,omitempty"`
+	OutputCostPerImageWebpage2K         *float64 `json:"output_cost_per_image_webpage_2K,omitempty"`
+	OutputCostPerImageEcommerceShort1K  *float64 `json:"output_cost_per_image_ecommerce_short_1K,omitempty"`
+	OutputCostPerImageEcommerceShort2K  *float64 `json:"output_cost_per_image_ecommerce_short_2K,omitempty"`
+	OutputCostPerImageEcommerceMedium1K *float64 `json:"output_cost_per_image_ecommerce_medium_1K,omitempty"`
+	OutputCostPerImageEcommerceMedium2K *float64 `json:"output_cost_per_image_ecommerce_medium_2K,omitempty"`
+	OutputCostPerImageEcommerceLong1K   *float64 `json:"output_cost_per_image_ecommerce_long_1K,omitempty"`
+	OutputCostPerImageEcommerceLong2K   *float64 `json:"output_cost_per_image_ecommerce_long_2K,omitempty"`
+
 	// Costs - Image, inference steps (fork, TXE-7356). Bedrock's Stable Diffusion XL prices
 	// an image by size and by whether it ran 50 or fewer steps (_50_steps) or more
 	// (_max_steps). "max" is every size larger than the model's smaller step-priced size.
@@ -813,6 +824,8 @@ type costInput struct {
 	imageQuality        string // "low", "medium", "high", "auto" (gpt-image-1.5); empty = use base rate
 	imageResolution     string // resolution tier the request named, e.g. "1K" (fork, TXE-7356)
 	imageSteps          *int   // inference steps the request named (fork, TXE-7356)
+	imageLongSkill      string // a long image create's skill (fork, TXE-9319)
+	imageLongLength     string // a long image create's ecommerce length (fork, TXE-9319)
 	videoSeconds        *int
 	videoSize           string  // e.g. "1920x1080", used for resolution-banded video pricing
 	videoCount          int     // generated clips on the response; 0 until the job returns them
@@ -1349,6 +1362,14 @@ func convertEntryToTablePricing(modelKey string, entry Entry) configstoreTables.
 		OutputCostPerImage8K:                                  entry.OutputCostPerImage8K,
 		OutputCostPerImageWithInputImages:                     entry.OutputCostPerImageWithInputImages,
 		OutputCostPerImageWithMultipleInputImages:             entry.OutputCostPerImageWithMultipleInputImages,
+		OutputCostPerImageWebpage1K:                           entry.OutputCostPerImageWebpage1K,
+		OutputCostPerImageWebpage2K:                           entry.OutputCostPerImageWebpage2K,
+		OutputCostPerImageEcommerceShort1K:                    entry.OutputCostPerImageEcommerceShort1K,
+		OutputCostPerImageEcommerceShort2K:                    entry.OutputCostPerImageEcommerceShort2K,
+		OutputCostPerImageEcommerceMedium1K:                   entry.OutputCostPerImageEcommerceMedium1K,
+		OutputCostPerImageEcommerceMedium2K:                   entry.OutputCostPerImageEcommerceMedium2K,
+		OutputCostPerImageEcommerceLong1K:                     entry.OutputCostPerImageEcommerceLong1K,
+		OutputCostPerImageEcommerceLong2K:                     entry.OutputCostPerImageEcommerceLong2K,
 		OutputCostPerImageRes512:                              entry.OutputCostPerImageRes512,
 		OutputCostPerImageRes1024:                             entry.OutputCostPerImageRes1024,
 		OutputCostPerImageRes1536:                             entry.OutputCostPerImageRes1536,
@@ -1637,6 +1658,14 @@ func convertTablePricingToEntry(pricing *configstoreTables.TableModelPricing) *E
 		OutputCostPerImage8K:                                  pricing.OutputCostPerImage8K,
 		OutputCostPerImageWithInputImages:                     pricing.OutputCostPerImageWithInputImages,
 		OutputCostPerImageWithMultipleInputImages:             pricing.OutputCostPerImageWithMultipleInputImages,
+		OutputCostPerImageWebpage1K:                           pricing.OutputCostPerImageWebpage1K,
+		OutputCostPerImageWebpage2K:                           pricing.OutputCostPerImageWebpage2K,
+		OutputCostPerImageEcommerceShort1K:                    pricing.OutputCostPerImageEcommerceShort1K,
+		OutputCostPerImageEcommerceShort2K:                    pricing.OutputCostPerImageEcommerceShort2K,
+		OutputCostPerImageEcommerceMedium1K:                   pricing.OutputCostPerImageEcommerceMedium1K,
+		OutputCostPerImageEcommerceMedium2K:                   pricing.OutputCostPerImageEcommerceMedium2K,
+		OutputCostPerImageEcommerceLong1K:                     pricing.OutputCostPerImageEcommerceLong1K,
+		OutputCostPerImageEcommerceLong2K:                     pricing.OutputCostPerImageEcommerceLong2K,
 		OutputCostPerImageRes512:                              pricing.OutputCostPerImageRes512,
 		OutputCostPerImageRes1024:                             pricing.OutputCostPerImageRes1024,
 		OutputCostPerImageRes1536:                             pricing.OutputCostPerImageRes1536,

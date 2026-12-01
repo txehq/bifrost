@@ -60,6 +60,7 @@ import (
 // The image task create paths and Kling's API families.
 const (
 	klingImage40Path           = "/image-generation/kling-4.0"
+	klingImage40LongPath       = "/long-image-generation/kling-4.0"
 	klingLegacyGenerationsPath = "/v1/images/generations"
 	klingLegacyOmniImagePath   = "/v1/images/omni-image"
 	klingLegacyMultiImagePath  = "/v1/images/multi-image2image"
@@ -102,6 +103,7 @@ const (
 // external task id; it has no deadline and writes to its own storage.
 var klingImageTaskFields = []string{
 	"n", "aspect_ratio", "resolution", "input_images", "response_format", "scene_image", "style_image",
+	"subject_image", "long_image_skill", "long_image_length",
 	schemas.TaskControlFieldCallbackURL, schemas.TaskControlFieldClientReferenceID,
 }
 
@@ -127,7 +129,19 @@ type klingImageModel struct {
 	negativePrompt    bool // takes negative_prompt
 	imageReference    bool // takes image_reference
 	fidelity          bool // takes image_fidelity and human_fidelity
+	longImage         bool // Kling Image 4.0's long image: one image, a skill and its own inputs
 }
+
+// Kling Image 4.0's long image: its skills, the ecommerce lengths (Kling makes medium when none is
+// sent), and the ecommerce skill's reference images (1 to 3, required).
+const (
+	klingLongSkillEcommerce     = "ecommerce"
+	klingLongSkillWebpage       = "webpage"
+	klingLongLengthDefault      = "medium"
+	klingLongEcommerceMaxImages = 3
+)
+
+var klingLongLengths = []string{"short", "medium", "long"}
 
 // klingSeriesMin and klingSeriesDefault are a series' smallest count and the count Kling makes when
 // series_amount is not sent ("Default to 4").
@@ -148,6 +162,13 @@ var klingImageModels = map[string]klingImageModel{
 		api: klingImageAPINew, path: klingImage40Path,
 		resolutions: []string{"2k", "4k", "8k"}, defaultResolution: "2k", aspectRatios: klingAspectRatiosAuto,
 		seriesMax: 10, maxImages: klingImageMaxReference, elements: true,
+	},
+	// Kling Image 4.0's long image (TXE-9319, api/image/4-0/long-image-generation, read
+	// 2026-12-01): one complete image per request, queried by GET /tasks like Image 4.0.
+	"kling-image-4.0-long": {
+		api: klingImageAPINew, path: klingImage40LongPath,
+		resolutions: []string{"1k", "2k"}, defaultResolution: "1k",
+		maxImages: klingLongEcommerceMaxImages, longImage: true,
 	},
 	"kling-image-v3": {
 		api: klingImageAPIGenerations, path: klingLegacyGenerationsPath, modelName: "kling-v3",
@@ -208,7 +229,10 @@ type klingImageTaskInput struct {
 	seed              *int
 	images            []string // each a URL or bare Base64, as Kling takes them
 	sceneImage        string   // Image 2.1's multi-image scene reference, as Kling takes it; "" when none
-	styleImage        string   // Image 2.1's multi-image style reference, as Kling takes it; "" when none
+	styleImage        string   // a style reference (Image 2.1's multi-image route, a webpage long image); "" when none
+	subjectImage      string   // a webpage long image's subject reference, as Kling takes it; "" when none
+	longImageSkill    string   // a long image's skill; "" when not sent
+	longImageLength   string   // a long image's ecommerce length; "" when not sent
 	elementIDs        []string
 	resultType        string
 	seriesAmount      any // int, or "auto"; nil when not sent
@@ -258,6 +282,21 @@ func klingImageGenerationInput(request *schemas.BifrostImageGenerationRequest) (
 		if p.StyleImage != nil {
 			if in.styleImage = klingImageInput(*p.StyleImage); in.styleImage == "" {
 				return nil, refuseKling("style_image", "kling: style_image must be an image URL or Base64")
+			}
+		}
+		if p.SubjectImage != nil {
+			if in.subjectImage = klingImageInput(*p.SubjectImage); in.subjectImage == "" {
+				return nil, refuseKling("subject_image", "kling: subject_image must be an image URL or Base64")
+			}
+		}
+		if p.LongImageSkill != nil {
+			if in.longImageSkill = strings.TrimSpace(*p.LongImageSkill); in.longImageSkill == "" {
+				return nil, refuseKling("long_image_skill", "kling: long_image_skill must be ecommerce or webpage")
+			}
+		}
+		if p.LongImageLength != nil {
+			if in.longImageLength = strings.TrimSpace(*p.LongImageLength); in.longImageLength == "" {
+				return nil, refuseKling("long_image_length", "kling: long_image_length must be short, medium or long")
 			}
 		}
 		if bifrostErr := in.readResolution(string(p.Resolution)); bifrostErr != nil {
@@ -478,6 +517,9 @@ func (in *klingImageTaskInput) referenceInputs() int {
 	if in.styleImage != "" {
 		count++
 	}
+	if in.subjectImage != "" {
+		count++
+	}
 	return count
 }
 
@@ -534,6 +576,61 @@ func (in *klingImageTaskInput) validateMultiImage() *schemas.BifrostError {
 	return nil
 }
 
+// validateLongImage refuses what Kling Image 4.0's long image cannot take (TXE-9319): it makes one
+// image (n is 1), needs a skill, and each skill takes its own inputs. ecommerce needs one to three
+// reference images (refer_image) and takes a length; webpage takes at most one style and one
+// subject reference image, no reference image and no length.
+func (in *klingImageTaskInput) validateLongImage() *schemas.BifrostError {
+	if in.n != nil && *in.n != 1 {
+		return refuseKling("n", "kling: a long image request makes one image; n must be 1")
+	}
+	for _, field := range []struct {
+		name string
+		set  bool
+	}{
+		{"negative_prompt", in.negativePrompt != ""},
+		{klingExtraElementIDs, len(in.elementIDs) > 0},
+		{"scene_image", in.sceneImage != ""},
+		{klingExtraImageReference, in.imageReference != ""},
+		{klingExtraImageFidelity, in.imageFidelity != nil},
+		{klingExtraHumanFidelity, in.humanFidelity != nil},
+	} {
+		if field.set {
+			return refuseKling(field.name, fmt.Sprintf("kling: %s takes no %s", in.model, field.name))
+		}
+	}
+	switch in.longImageSkill {
+	case klingLongSkillEcommerce:
+		if len(in.images) == 0 || len(in.images) > klingLongEcommerceMaxImages {
+			return refuseKling("input_images", fmt.Sprintf(
+				"kling: an ecommerce long image needs 1 to %d reference images (input_images)", klingLongEcommerceMaxImages))
+		}
+		for _, field := range []struct{ name, value string }{{"style_image", in.styleImage}, {"subject_image", in.subjectImage}} {
+			if field.value != "" {
+				return refuseKling(field.name, fmt.Sprintf(
+					"kling: an ecommerce long image takes no %s; send its reference images as input_images", field.name))
+			}
+		}
+		if in.longImageLength != "" && !slices.Contains(klingLongLengths, in.longImageLength) {
+			return refuseKling("long_image_length", fmt.Sprintf("kling: long_image_length %q is not one of %s",
+				schemas.BoundEchoedName(in.longImageLength), strings.Join(klingLongLengths, ", ")))
+		}
+	case klingLongSkillWebpage:
+		if len(in.images) > 0 {
+			return refuseKling("input_images", "kling: a webpage long image takes no reference images; send style_image or subject_image")
+		}
+		if in.longImageLength != "" {
+			return refuseKling("long_image_length", "kling: long_image_length applies to an ecommerce long image only")
+		}
+	case "":
+		return refuseKling("long_image_skill", fmt.Sprintf("kling: %s needs long_image_skill, ecommerce or webpage", in.model))
+	default:
+		return refuseKling("long_image_skill", fmt.Sprintf("kling: long_image_skill %q is not ecommerce or webpage",
+			schemas.BoundEchoedName(in.longImageSkill)))
+	}
+	return nil
+}
+
 // validate refuses, before any upstream call, every value Kling cannot take as given for the
 // model (contract C4 agreement three): Bifrost never drops such a field, changes it or clamps it.
 func (in *klingImageTaskInput) validate() *schemas.BifrostError {
@@ -546,6 +643,9 @@ func (in *klingImageTaskInput) validate() *schemas.BifrostError {
 	}
 	if in.responseFormat != nil && *in.responseFormat != "url" {
 		return refuseKling("response_format", "kling: images are returned as links; response_format must be url")
+	}
+	if in.aspectRatio != "" && len(spec.aspectRatios) == 0 {
+		return refuseKling("aspect_ratio", fmt.Sprintf("kling: %s takes no aspect_ratio", in.model))
 	}
 	if in.aspectRatio != "" && !slices.Contains(spec.aspectRatios, in.aspectRatio) {
 		return refuseKling("aspect_ratio", fmt.Sprintf("kling: aspect_ratio %q is not one of %s for %s",
@@ -579,6 +679,16 @@ func (in *klingImageTaskInput) validate() *schemas.BifrostError {
 	}
 
 	// Reference inputs.
+	if spec.longImage {
+		return in.validateLongImage()
+	}
+	for _, field := range []struct{ name, value string }{
+		{"long_image_skill", in.longImageSkill}, {"long_image_length", in.longImageLength}, {"subject_image", in.subjectImage},
+	} {
+		if field.value != "" {
+			return refuseKling(field.name, fmt.Sprintf("kling: %s takes no %s; only kling-image-4.0-long does", in.model, field.name))
+		}
+	}
 	if bifrostErr := in.validateMultiImage(); bifrostErr != nil {
 		return bifrostErr
 	}
@@ -668,10 +778,48 @@ func (in *klingImageTaskInput) billedParameters() *schemas.ImageGenerationRespon
 	if resolution == "" {
 		resolution = in.spec.defaultResolution
 	}
-	return &schemas.ImageGenerationResponseParameters{
+	params := &schemas.ImageGenerationResponseParameters{
 		Resolution:  strings.ToUpper(resolution),
 		AspectRatio: in.aspectRatio,
 	}
+	// A long image is priced by its skill and, for ecommerce, its length (Kling makes medium when
+	// none is sent).
+	if in.spec.longImage {
+		params.LongImageSkill = in.longImageSkill
+		if in.longImageSkill == klingLongSkillEcommerce {
+			params.LongImageLength = in.longImageLength
+			if params.LongImageLength == "" {
+				params.LongImageLength = klingLongLengthDefault
+			}
+		}
+	}
+	return params
+}
+
+// toKlingLongImageRequest builds the body of POST /long-image-generation/kling-4.0 for a validated
+// input: the prompt, then the reference images (refer_image, named @image_N), the style reference
+// (style_refer_image, @style_image) and the subject reference (subject_refer_image, @subject_image).
+func toKlingLongImageRequest(in *klingImageTaskInput) *KlingLongImageRequest {
+	body := &KlingLongImageRequest{
+		Contents: []KlingImageContent{{Type: klingContentPrompt, Text: in.prompt}},
+		Settings: KlingLongImageSettings{Skill: in.longImageSkill, Length: in.longImageLength, Resolution: in.resolution},
+	}
+	for i, image := range in.images {
+		body.Contents = append(body.Contents, KlingImageContent{Type: klingContentReferImage, URL: image, ID: "image_" + strconv.Itoa(i+1)})
+	}
+	if in.styleImage != "" {
+		body.Contents = append(body.Contents, KlingImageContent{Type: klingContentStyleReferImage, URL: in.styleImage, ID: "style_image"})
+	}
+	if in.subjectImage != "" {
+		body.Contents = append(body.Contents, KlingImageContent{Type: klingContentSubjectReferImage, URL: in.subjectImage, ID: "subject_image"})
+	}
+	if in.callbackURL != nil || in.clientReferenceID != nil || in.watermark != nil {
+		body.Options = &KlingOptions{CallbackURL: in.callbackURL, ExternalTaskID: in.clientReferenceID}
+		if in.watermark != nil {
+			body.Options.WatermarkInfo = &KlingWatermarkInfo{Enabled: *in.watermark}
+		}
+	}
+	return body
 }
 
 // toKlingImageRequest builds the body of POST /image-generation/kling-4.0 for a validated input.
@@ -748,6 +896,9 @@ func toKlingMultiImageRequest(in *klingImageTaskInput) *KlingMultiImageRequest {
 
 // toKlingImageBody converts a validated input to the body of its model's create path.
 func toKlingImageBody(in *klingImageTaskInput) providerUtils.RequestBodyWithExtraParams {
+	if in.spec.longImage {
+		return toKlingLongImageRequest(in)
+	}
 	if in.spec.api == klingImageAPINew {
 		return toKlingImageRequest(in)
 	}

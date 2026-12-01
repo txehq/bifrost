@@ -134,8 +134,9 @@ func CheckDeclaredUnifiedFields(provider any, req *BifrostRequest) *BifrostError
 }
 
 // checkOptInUnifiedFields refuses the opt-in unified fields, which only a provider that declares
-// them takes (fork, TXE-9122): scene_image and style_image, Kling Image 2.1's scene and style
-// reference images, on the image generation request. A provider that declares no field list for
+// them takes (fork, TXE-9122, TXE-9319): scene_image, style_image and subject_image (Kling's scene,
+// style and subject reference images), and long_image_skill and long_image_length (Kling Image
+// 4.0's long image), on the image generation request. A provider that declares no field list for
 // the request type would otherwise pass them on unchecked, and one whose body embeds the typed
 // parameters (OpenAI's) would send them upstream; so they are refused for every provider that
 // does not declare them, before a key is chosen. Any other request type returns at the type check.
@@ -148,10 +149,18 @@ func checkOptInUnifiedFields(req *BifrostRequest) *BifrostError {
 	if req.ImageGenerationRequest == nil || req.ImageGenerationRequest.Params == nil {
 		return nil
 	}
-	if params := req.ImageGenerationRequest.Params; params.SceneImage != nil {
+	params := req.ImageGenerationRequest.Params
+	switch {
+	case params.LongImageLength != nil:
+		return NewUnsupportedParameterError("long_image_length", "")
+	case params.LongImageSkill != nil:
+		return NewUnsupportedParameterError("long_image_skill", "")
+	case params.SceneImage != nil:
 		return NewUnsupportedParameterError("scene_image", "")
-	} else if params.StyleImage != nil {
+	case params.StyleImage != nil:
 		return NewUnsupportedParameterError("style_image", "")
+	case params.SubjectImage != nil:
+		return NewUnsupportedParameterError("subject_image", "")
 	}
 	return nil
 }
@@ -165,7 +174,7 @@ func checkOptInUnifiedFields(req *BifrostRequest) *BifrostError {
 // It is one table for every provider. A request type absent from it (chat, responses,
 // rerank, ...) has no C4 fields.
 var priceAffectingUnifiedFields = func() map[RequestType][]string {
-	image := []string{"n", "size", "quality", "aspect_ratio", "response_format", "output_format", "background", "input_images", "mask", "resolution", "scene_image", "style_image"}
+	image := []string{"n", "size", "quality", "aspect_ratio", "response_format", "output_format", "background", "input_images", "mask", "resolution", "scene_image", "style_image", "subject_image", "long_image_skill", "long_image_length"}
 	speech := []string{"voice", "response_format", "speed", "instructions", "language_code", "stream_format"}
 	transcription := []string{"language", "response_format", "timestamp_granularities"}
 	video := append([]string{"seconds", "size", "audio", "input_reference", "output_format", "aspect_ratio", "resolution", "last_frame", "reference_images"}, TaskControlFields...)

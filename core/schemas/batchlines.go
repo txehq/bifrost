@@ -79,6 +79,9 @@ var ImageGenerationRequestKnownFields = map[string]bool{
 	"type":                true,
 	"scene_image":         true,
 	"style_image":         true,
+	"subject_image":       true,
+	"long_image_skill":    true,
+	"long_image_length":   true,
 }
 
 // BatchLineError is a batch line the caller got wrong: a missing body, a missing required

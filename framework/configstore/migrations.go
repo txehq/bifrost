@@ -596,6 +596,7 @@ var configstoreMigrationSteps = []migrationStep{
 	{IDs: []string{"add_kling_video_pricing_columns"}, run: migrationAddKlingVideoPricingColumns},
 	{IDs: []string{"add_kling_image_pricing_columns"}, run: migrationAddKlingImagePricingColumns},
 	{IDs: []string{"add_multiple_input_images_pricing_column"}, run: migrationAddMultipleInputImagesPricingColumn},
+	{IDs: []string{"add_long_image_pricing_columns"}, run: migrationAddLongImagePricingColumns},
 }
 
 // warpLogEmbeddingColumns are the semantic-search configuration columns added
@@ -17026,6 +17027,17 @@ func migrationAddKlingImagePricingColumns(ctx context.Context, db *gorm.DB, logg
 func migrationAddMultipleInputImagesPricingColumn(ctx context.Context, db *gorm.DB, logger schemas.Logger) error {
 	return addPricingColumnsMigration(ctx, db, logger, "add_multiple_input_images_pricing_column",
 		[]string{"output_cost_per_image_with_multiple_input_images"})
+}
+
+// migrationAddLongImagePricingColumns adds the per-image rates of a long image by skill, ecommerce
+// length and resolution tier (fork, TXE-9319, Kling Image 4.0's long image). Expand-only.
+func migrationAddLongImagePricingColumns(ctx context.Context, db *gorm.DB, logger schemas.Logger) error {
+	return addPricingColumnsMigration(ctx, db, logger, "add_long_image_pricing_columns", []string{
+		"output_cost_per_image_webpage_1k", "output_cost_per_image_webpage_2k",
+		"output_cost_per_image_ecommerce_short_1k", "output_cost_per_image_ecommerce_short_2k",
+		"output_cost_per_image_ecommerce_medium_1k", "output_cost_per_image_ecommerce_medium_2k",
+		"output_cost_per_image_ecommerce_long_1k", "output_cost_per_image_ecommerce_long_2k",
+	})
 }
 
 // addPricingColumnsMigration runs one expand-only migration that adds nullable

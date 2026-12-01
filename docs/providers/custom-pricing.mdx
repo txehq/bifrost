@@ -482,6 +482,8 @@ Any field you set (including `0`) is applied as an override; omitted fields are 
 | `output_cost_per_image_8K` | Generated image at the `8K` resolution tier |
 | `output_cost_per_image_with_input_images` | Generated image of a request that sent one or more input images; ahead of every other per-image rate |
 | `output_cost_per_image_with_multiple_input_images` | Generated image of a request that sent two or more input images; ahead of `output_cost_per_image_with_input_images` |
+| `output_cost_per_image_webpage_1K`, `output_cost_per_image_webpage_2K` | A webpage long image (the request's `long_image_skill: "webpage"`) at the `1K` (default) or `2K` resolution tier |
+| `output_cost_per_image_ecommerce_{short,medium,long}_{1K,2K}` | An ecommerce long image (`long_image_skill: "ecommerce"`) by its `long_image_length` (default `medium`) and resolution tier (default `1K`) |
 | `output_cost_per_image_512` | Generated image at the `512` resolution tier |
 | `output_cost_per_image_1024` | Generated image at the `1024` resolution tier |
 | `output_cost_per_image_1536` | Generated image at the `1536` resolution tier |

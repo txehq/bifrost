@@ -73,8 +73,27 @@ ImageGenerationRequest:
           type: string
           description: |
             One style reference image, as a public URL or base64. Only providers that declare it
-            take it (Kling Image 2.1's multi-image route); any other refuses it with
+            take it (Kling Image 2.1's multi-image route, a Kling Image 4.0 webpage long image);
+            any other refuses it with caller_unsupported_parameter.
+        subject_image:
+          type: string
+          description: |
+            One subject reference image, as a public URL or base64. Only providers that declare
+            it take it (a Kling Image 4.0 webpage long image); any other refuses it with
             caller_unsupported_parameter.
+        long_image_skill:
+          type: string
+          enum: [ecommerce, webpage]
+          description: |
+            The skill of a long image (Kling Image 4.0's long image, model kling-image-4.0-long):
+            an ecommerce product detail page or a webpage design. Only providers that declare it
+            take it.
+        long_image_length:
+          type: string
+          enum: [short, medium, long]
+          description: |
+            The length of an ecommerce long image (default medium). Only providers that declare
+            it take it.
         aspect_ratio:
           type: string
           description: Aspect ratio of the generated image (e.g. `16:9`), for providers that accept one in place of `size`

@@ -55,23 +55,29 @@ func imageTaskRequest(model string, params *schemas.ImageGenerationParameters) *
 }
 
 func TestKlingImageTaskAcceptsEveryCallerName(t *testing.T) {
-	// Research §6.3: the caller names Tokun's catalog sends as upstream_model.
-	want := []string{"kling-image-4.0", "kling-image-o1", "kling-image-v2-1", "kling-image-v3", "kling-image-v3-omni"}
+	// Research §6.3: the caller names Tokun's catalog sends as upstream_model, and Image 4.0's
+	// long image (TXE-9319).
+	want := []string{"kling-image-4.0", "kling-image-4.0-long", "kling-image-o1", "kling-image-v2-1", "kling-image-v3", "kling-image-v3-omni"}
 	if got := kling.KlingImageModelNames(); !slices.Equal(got, want) {
 		t.Fatalf("served image models = %v, want %v", got, want)
 	}
 	routes := map[string]struct{ path, modelName, body string }{
-		"kling-image-4.0":     {"/image-generation/kling-4.0", "", image40CreateBody},
-		"kling-image-v3":      {"/v1/images/generations", "kling-v3", legacyCreateBody},
-		"kling-image-v2-1":    {"/v1/images/generations", "kling-v2-1", legacyCreateBody},
-		"kling-image-o1":      {"/v1/images/omni-image", "kling-image-o1", legacyCreateBody},
-		"kling-image-v3-omni": {"/v1/images/omni-image", "kling-v3-omni", legacyCreateBody},
+		"kling-image-4.0":      {"/image-generation/kling-4.0", "", image40CreateBody},
+		"kling-image-4.0-long": {"/long-image-generation/kling-4.0", "", image40CreateBody},
+		"kling-image-v3":       {"/v1/images/generations", "kling-v3", legacyCreateBody},
+		"kling-image-v2-1":     {"/v1/images/generations", "kling-v2-1", legacyCreateBody},
+		"kling-image-o1":       {"/v1/images/omni-image", "kling-image-o1", legacyCreateBody},
+		"kling-image-v3-omni":  {"/v1/images/omni-image", "kling-v3-omni", legacyCreateBody},
 	}
 	for _, model := range want {
 		t.Run(model, func(t *testing.T) {
 			route := routes[model]
 			provider, captured := newMockKling(t, nil, http.StatusOK, route.body)
-			task, bifrostErr := provider.ImageGenerationTask(testContext(t), testKey(), imageTaskRequest(model, nil))
+			var params *schemas.ImageGenerationParameters
+			if model == "kling-image-4.0-long" {
+				params = &schemas.ImageGenerationParameters{LongImageSkill: schemas.Ptr("webpage")}
+			}
+			task, bifrostErr := provider.ImageGenerationTask(testContext(t), testKey(), imageTaskRequest(model, params))
 			if bifrostErr != nil {
 				t.Fatalf("ImageGenerationTask: %+v", bifrostErr.Error)
 			}
@@ -763,6 +769,181 @@ func TestKlingImage21MultiImageRefusals(t *testing.T) {
 		fields, _ := provider.SupportedUnifiedFields(schemas.ImageGenerationTaskRequest)
 		if !slices.Contains(fields, "scene_image") || !slices.Contains(fields, "style_image") {
 			t.Fatalf("kling declares %v, want scene_image and style_image", fields)
+		}
+	})
+}
+
+// Kling Image 4.0's long image (api/image/4-0/long-image-generation, read 2026-12-01): one image
+// per request on POST /long-image-generation/kling-4.0, a skill, each skill's own inputs.
+func TestKlingLongImageCreate(t *testing.T) {
+	cases := []struct {
+		name        string
+		params      *schemas.ImageGenerationParameters
+		want        string
+		skill, size string
+		length      string
+		inputs      int
+	}{
+		{
+			name: "an ecommerce detail page with two references at 2K",
+			params: &schemas.ImageGenerationParameters{
+				Resolution:     "2K",
+				InputImages:    []string{"https://example.test/product.png", "data:image/png;base64,iVBORw0KGgo="},
+				LongImageSkill: schemas.Ptr("ecommerce"), LongImageLength: schemas.Ptr("long"),
+				ExtraParams: map[string]any{"resolution": "2K"},
+			},
+			want: `{"contents":[{"type":"prompt","text":"a red fox in the snow, @image_1 as the style"},` +
+				`{"type":"refer_image","url":"https://example.test/product.png","id":"image_1"},` +
+				`{"type":"refer_image","url":"iVBORw0KGgo=","id":"image_2"}],` +
+				`"settings":{"skill":"ecommerce","length":"long","resolution":"2k"},` +
+				`"options":{"callback_url":"https://hooks.tokun.sh/v/` + klingReferenceID + `","external_task_id":"` + klingReferenceID + `"}}`,
+			skill: "ecommerce", length: "long", size: "2K", inputs: 2,
+		},
+		{
+			name: "an ecommerce detail page with Kling's default length and tier",
+			params: &schemas.ImageGenerationParameters{
+				InputImages: []string{"https://example.test/product.png"}, LongImageSkill: schemas.Ptr("ecommerce"),
+			},
+			want: `{"contents":[{"type":"prompt","text":"a red fox in the snow, @image_1 as the style"},` +
+				`{"type":"refer_image","url":"https://example.test/product.png","id":"image_1"}],` +
+				`"settings":{"skill":"ecommerce"},` +
+				`"options":{"callback_url":"https://hooks.tokun.sh/v/` + klingReferenceID + `","external_task_id":"` + klingReferenceID + `"}}`,
+			skill: "ecommerce", length: "medium", size: "1K", inputs: 1,
+		},
+		{
+			name: "a webpage design with a style and a subject reference",
+			params: &schemas.ImageGenerationParameters{
+				LongImageSkill: schemas.Ptr("webpage"),
+				StyleImage:     schemas.Ptr("https://example.test/style.png"), SubjectImage: schemas.Ptr("data:image/png;base64,c3ViamVjdA=="),
+				ExtraParams: map[string]any{"watermark": false},
+			},
+			want: `{"contents":[{"type":"prompt","text":"a red fox in the snow, @image_1 as the style"},` +
+				`{"type":"style_refer_image","url":"https://example.test/style.png","id":"style_image"},` +
+				`{"type":"subject_refer_image","url":"c3ViamVjdA==","id":"subject_image"}],` +
+				`"settings":{"skill":"webpage"},` +
+				`"options":{"callback_url":"https://hooks.tokun.sh/v/` + klingReferenceID + `","external_task_id":"` + klingReferenceID + `","watermark_info":{"enabled":false}}}`,
+			skill: "webpage", size: "1K", inputs: 2,
+		},
+		{
+			name:   "a text-only webpage design at 2K",
+			params: &schemas.ImageGenerationParameters{N: schemas.Ptr(1), Resolution: "2K", LongImageSkill: schemas.Ptr("webpage"), ExtraParams: map[string]any{"resolution": "2K"}},
+			want: `{"contents":[{"type":"prompt","text":"a red fox in the snow, @image_1 as the style"}],"settings":{"skill":"webpage","resolution":"2k"},` +
+				`"options":{"callback_url":"https://hooks.tokun.sh/v/` + klingReferenceID + `","external_task_id":"` + klingReferenceID + `"}}`,
+			skill: "webpage", size: "2K",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			provider, captured := newMockKling(t, nil, http.StatusOK, image40CreateBody)
+			task, bifrostErr := provider.ImageGenerationTask(testContext(t), testKey(), imageTaskRequest("kling-image-4.0-long", tc.params))
+			if bifrostErr != nil {
+				t.Fatalf("ImageGenerationTask: %+v", bifrostErr.Error)
+			}
+			req := onlyRequest(t, captured)
+			if req.method != http.MethodPost || req.path != "/long-image-generation/kling-4.0" || req.auth != "Bearer test-key" {
+				t.Fatalf("upstream = %s %s (%s), want POST /long-image-generation/kling-4.0 with the Bearer key", req.method, req.path, req.auth)
+			}
+			jsonEqual(t, string(req.body), tc.want)
+			if task.ID != klingImageTaskID+"%7Ckling-image-4.0-long%7C1:kling" {
+				t.Fatalf("task id = %q, want one image of kling-image-4.0-long", task.ID)
+			}
+			if task.BilledImages != 1 || task.BilledInputImages != tc.inputs {
+				t.Fatalf("billed images %d, inputs %d; want 1 and %d", task.BilledImages, task.BilledInputImages, tc.inputs)
+			}
+			p := task.BilledParameters
+			if p == nil || p.LongImageSkill != tc.skill || p.LongImageLength != tc.length || p.Resolution != tc.size {
+				t.Fatalf("billed parameters = %+v, want skill %s, length %q, resolution %s", p, tc.skill, tc.length, tc.size)
+			}
+		})
+	}
+
+	t.Run("a long image task is queried by task id on the new API", func(t *testing.T) {
+		provider, captured := newMockKling(t, nil, http.StatusOK, image40QueryBody)
+		task, bifrostErr := provider.ImageTaskRetrieve(testContext(t), testKey(), &schemas.BifrostImageTaskRetrieveRequest{
+			Provider: schemas.Kling, ID: klingImageTaskID + "%7Ckling-image-4.0-long%7C1:kling",
+		})
+		if bifrostErr != nil {
+			t.Fatalf("ImageTaskRetrieve: %+v", bifrostErr.Error)
+		}
+		if req := onlyRequest(t, captured); req.path != "/tasks" || req.query != "task_ids="+klingImageTaskID {
+			t.Fatalf("upstream = %s?%s, want /tasks?task_ids=%s", req.path, req.query, klingImageTaskID)
+		}
+		if task.Status != schemas.VideoStatusCompleted || task.Model != "kling-image-4.0-long" || len(task.Data) == 0 {
+			t.Fatalf("task = %+v, want completed with its image", task)
+		}
+	})
+}
+
+func TestKlingLongImageRefusals(t *testing.T) {
+	product := []string{"https://example.test/product.png"}
+	ecommerce, webpage := schemas.Ptr("ecommerce"), schemas.Ptr("webpage")
+	cases := []struct {
+		name, model, param string
+		params             *schemas.ImageGenerationParameters
+	}{
+		{"no skill", "kling-image-4.0-long", "long_image_skill", &schemas.ImageGenerationParameters{InputImages: product}},
+		{"an unknown skill", "kling-image-4.0-long", "long_image_skill", &schemas.ImageGenerationParameters{LongImageSkill: schemas.Ptr("poster")}},
+		{"ecommerce with no reference image", "kling-image-4.0-long", "input_images", &schemas.ImageGenerationParameters{LongImageSkill: ecommerce}},
+		{"ecommerce with four reference images", "kling-image-4.0-long", "input_images", &schemas.ImageGenerationParameters{
+			LongImageSkill: ecommerce, InputImages: []string{"a", "b", "c", "d"},
+		}},
+		{"ecommerce with a style image", "kling-image-4.0-long", "style_image", &schemas.ImageGenerationParameters{
+			LongImageSkill: ecommerce, InputImages: product, StyleImage: schemas.Ptr("https://example.test/s.png"),
+		}},
+		{"ecommerce with a subject image", "kling-image-4.0-long", "subject_image", &schemas.ImageGenerationParameters{
+			LongImageSkill: ecommerce, InputImages: product, SubjectImage: schemas.Ptr("https://example.test/s.png"),
+		}},
+		{"an unknown length", "kling-image-4.0-long", "long_image_length", &schemas.ImageGenerationParameters{
+			LongImageSkill: ecommerce, InputImages: product, LongImageLength: schemas.Ptr("huge"),
+		}},
+		{"a length on a webpage", "kling-image-4.0-long", "long_image_length", &schemas.ImageGenerationParameters{
+			LongImageSkill: webpage, LongImageLength: schemas.Ptr("short"),
+		}},
+		{"reference images on a webpage", "kling-image-4.0-long", "input_images", &schemas.ImageGenerationParameters{
+			LongImageSkill: webpage, InputImages: product,
+		}},
+		{"n of 2", "kling-image-4.0-long", "n", &schemas.ImageGenerationParameters{LongImageSkill: webpage, N: schemas.Ptr(2)}},
+		{"an aspect ratio", "kling-image-4.0-long", "aspect_ratio", &schemas.ImageGenerationParameters{LongImageSkill: webpage, AspectRatio: schemas.Ptr("9:16")}},
+		{"4K", "kling-image-4.0-long", "resolution", &schemas.ImageGenerationParameters{LongImageSkill: webpage, Resolution: "4K"}},
+		{"a series", "kling-image-4.0-long", "series_amount", &schemas.ImageGenerationParameters{LongImageSkill: webpage, ExtraParams: map[string]any{"series_amount": float64(3)}}},
+		{"elements", "kling-image-4.0-long", "element_ids", &schemas.ImageGenerationParameters{LongImageSkill: webpage, ExtraParams: map[string]any{"element_ids": []any{"e1"}}}},
+		{"a scene image", "kling-image-4.0-long", "scene_image", &schemas.ImageGenerationParameters{LongImageSkill: webpage, SceneImage: schemas.Ptr("https://example.test/s.png")}},
+		{"a negative prompt", "kling-image-4.0-long", "negative_prompt", &schemas.ImageGenerationParameters{LongImageSkill: webpage, NegativePrompt: schemas.Ptr("blurry")}},
+		{"a skill on Image 4.0", "kling-image-4.0", "long_image_skill", &schemas.ImageGenerationParameters{LongImageSkill: webpage}},
+		{"a length on Image 3.0", "kling-image-v3", "long_image_length", &schemas.ImageGenerationParameters{LongImageLength: schemas.Ptr("short")}},
+		{"a subject image on Image 2.1", "kling-image-v2-1", "subject_image", &schemas.ImageGenerationParameters{
+			InputImages: []string{"https://example.test/a.png", "https://example.test/b.png"}, SubjectImage: schemas.Ptr("https://example.test/s.png"),
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			provider, captured := newMockKling(t, nil, http.StatusOK, image40CreateBody)
+			_, bifrostErr := provider.ImageGenerationTask(testContext(t), testKey(), imageTaskRequest(tc.model, tc.params))
+			assertRefusal(t, bifrostErr, schemas.ErrorTypeCallerUnsupportedParameter, tc.param)
+			if n := len(captured()); n != 0 {
+				t.Fatalf("upstream calls = %d, want 0 for a refused request", n)
+			}
+		})
+	}
+
+	t.Run("core refuses the long image fields for a provider that does not declare them", func(t *testing.T) {
+		for field, params := range map[string]*schemas.ImageGenerationParameters{
+			"long_image_skill":  {LongImageSkill: webpage},
+			"long_image_length": {LongImageLength: schemas.Ptr("short")},
+			"subject_image":     {SubjectImage: schemas.Ptr("https://example.test/s.png")},
+		} {
+			req := &schemas.BifrostRequest{RequestType: schemas.ImageGenerationRequest, ImageGenerationRequest: imageTaskRequest("gpt-image-1.5", params)}
+			err := schemas.CheckDeclaredUnifiedFields(struct{}{}, req)
+			if err == nil || err.Error == nil || err.Error.Param != field {
+				t.Fatalf("%s: %+v, want caller_unsupported_parameter naming it", field, err)
+			}
+		}
+		provider, _ := newMockKling(t, nil, http.StatusOK, image40CreateBody)
+		fields, _ := provider.SupportedUnifiedFields(schemas.ImageGenerationTaskRequest)
+		for _, field := range []string{"long_image_skill", "long_image_length", "subject_image", "style_image"} {
+			if !slices.Contains(fields, field) {
+				t.Fatalf("kling declares %v, want %s", fields, field)
+			}
 		}
 	})
 }

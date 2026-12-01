@@ -65,6 +65,12 @@ var fliqModels = []fliqModel{
 	{schemas.Kling, "kling-image-4.0", imageTasks, map[string]float64{
 		"input_cost_per_image": 0.003, "output_cost_per_image_2K": 0.063, "output_cost_per_image_4K": 0.094, "output_cost_per_image_8K": 0.157,
 	}, klingImagePricing},
+	{schemas.Kling, "kling-image-4.0-long", imageTasks, map[string]float64{
+		"output_cost_per_image_webpage_1K": 0.549, "output_cost_per_image_webpage_2K": 0.596,
+		"output_cost_per_image_ecommerce_short_1K": 0.235, "output_cost_per_image_ecommerce_short_2K": 0.282,
+		"output_cost_per_image_ecommerce_medium_1K": 0.470, "output_cost_per_image_ecommerce_medium_2K": 0.549,
+		"output_cost_per_image_ecommerce_long_1K": 0.784, "output_cost_per_image_ecommerce_long_2K": 0.862,
+	}, klingImagePricing},
 	{schemas.Kling, "kling-image-v3", imageTasks, map[string]float64{"output_cost_per_image": 0.028}, klingImagePricing},
 	{schemas.Kling, "kling-image-v3-omni", imageTasks, map[string]float64{
 		"output_cost_per_image_1K": 0.028, "output_cost_per_image_2K": 0.028, "output_cost_per_image_4K": 0.056,
@@ -154,9 +160,13 @@ func fliqAnswer(m fliqModel, requestType schemas.RequestType) *schemas.BifrostRe
 	case requestType == schemas.ImageGenerationTaskRequest || requestType == schemas.ImageEditTaskRequest:
 		// Kling's image task create: billed for the image it asks for, at the 2K tier every Kling
 		// image model offers; Kling reports nothing at submission.
+		params := &schemas.ImageGenerationResponseParameters{Resolution: "2K"}
+		if m.model == "kling-image-4.0-long" {
+			params.LongImageSkill = "webpage"
+		}
 		return &schemas.BifrostResponse{ImageTaskResponse: &schemas.BifrostImageTaskResponse{
 			Status: schemas.VideoStatusQueued, Data: []schemas.TaskArtifact{}, BilledImages: 1,
-			BilledParameters: &schemas.ImageGenerationResponseParameters{Resolution: "2K"}, ExtraFields: extra,
+			BilledParameters: params, ExtraFields: extra,
 		}}
 	case m.provider == "jimeng":
 		return &schemas.BifrostResponse{ImageGenerationResponse: &schemas.BifrostImageGenerationResponse{

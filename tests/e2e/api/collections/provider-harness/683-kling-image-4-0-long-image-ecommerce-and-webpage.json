@@ -1,0 +1,551 @@
+{
+  "name": "683. Kling Image 4.0's long image: an ecommerce detail page and a webpage design, priced by skill, length and tier (kling long image)",
+  "description": "Pins TXE-9319, Kling Image 4.0's long image (kling.ai/document-api/api/image/4-0/long-image-generation, read 2026-12-01). Local fixture regression, no live provider calls: start tests/e2e/api/runners/provider-error-fixture.mjs, start an isolated gateway on tests/e2e/api/provider_config/provider-error-fixture.config.json and run with providerErrorFixture=1; every case that needs the fixture is skipped otherwise. kling-image-4.0-long goes to POST /long-image-generation/kling-4.0 with long_image_skill as settings.skill, long_image_length as settings.length (ecommerce only), resolution as settings.resolution, input_images as refer_image (ecommerce), style_image and subject_image as style_refer_image and subject_refer_image (webpage); it makes one image and is queried by GET /tasks. Rows 2 and 3 create and query an ecommerce detail page, long, at 2K, with two reference images (220 Units); rows 4 and 5 a webpage design at the default 1K with a style and a subject image (140 Units). Row 6 reads the bodies Kling received. Rows 7 to 10 are refused before any upstream call: an ecommerce page with no reference image, a length on a webpage, a skill on Image 4.0, and a skill on openai, which declares no long image field. Row 11 reads the fixture: one call per create and per query, none from a refused request. Before the change no Bifrost route reached Kling's long image API.",
+  "item": [
+    {
+      "name": "683.1 reset the fixture's counters (kling long image)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the fixture reset its counters', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().data[0].reset).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{providerErrorFixtureUrl}}/__reset",
+          "host": [
+            "{{providerErrorFixtureUrl}}"
+          ],
+          "path": [
+            "__reset"
+          ]
+        }
+      }
+    },
+    {
+      "name": "683.2 kling/kling-image-4.0-long POST /v1/images/generations/tasks - an ecommerce detail page, long, at 2K with two reference images (kling long image)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the create is a queued task for one image', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.object).to.eql('image.task');",
+              "  pm.expect(j.status).to.eql('queued');",
+              "  pm.expect(j.model).to.eql('kling-image-4.0-long');",
+              "  pm.expect(j.id).to.eql('893605946402812001%7Ckling-image-4.0-long%7C1:kling');",
+              "  pm.collectionVariables.set('klingLongEcommerceId', j.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-4.0-long\",\n  \"prompt\": \"a complete product detail page for the coffee machine in @image_1, with its key visual and selling points\",\n  \"long_image_skill\": \"ecommerce\",\n  \"long_image_length\": \"long\",\n  \"resolution\": \"2K\",\n  \"input_images\": [\"https://example.test/coffee-machine.png\", \"https://example.test/coffee-machine-side.png\"],\n  \"client_reference_id\": \"tk_683_ecommerce\"\n}"
+        }
+      }
+    },
+    {
+      "name": "683.3 kling GET /v1/images/tasks/{id} - the long image is queried by task id: one image, Units for an ecommerce long page at 2K (kling long image)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('completed with one image and Kling\\'s Units', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.id).to.eql(pm.collectionVariables.get('klingLongEcommerceId'));",
+              "  pm.expect(j.status).to.eql('completed');",
+              "  pm.expect(j.data).to.eql([{ type: 'url', url: 'https://kling-fixture.example.test/img/893605946402812001/1.png', content_type: 'image/png' }]);",
+              "  pm.expect(j.usage).to.eql({ output_images: 1, vendor_cost: { amount: 220, unit: 'unit' } });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/tasks/{{klingLongEcommerceId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "tasks",
+            "{{klingLongEcommerceId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "683.4 kling/kling-image-4.0-long POST /v1/images/generations/tasks - a webpage design at the default 1K with a style and a subject image (kling long image)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the create is a queued task for one image', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.id).to.eql('893605946402812002%7Ckling-image-4.0-long%7C1:kling');",
+              "  pm.collectionVariables.set('klingLongWebpageId', j.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-4.0-long\",\n  \"prompt\": \"a long visual for a specialty coffee brand website in the style of @style_image, built around @subject_image\",\n  \"long_image_skill\": \"webpage\",\n  \"style_image\": \"https://example.test/brand-style.png\",\n  \"subject_image\": \"data:image/png;base64,c3ViamVjdA==\"\n}"
+        }
+      }
+    },
+    {
+      "name": "683.5 kling GET /v1/images/tasks/{id} - the webpage design delivered one image at the webpage's 1K Units (kling long image)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('one image, 140 Units', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().usage).to.eql({ output_images: 1, vendor_cost: { amount: 140, unit: 'unit' } });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/tasks/{{klingLongWebpageId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "tasks",
+            "{{klingLongWebpageId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "683.6 both creates reached /long-image-generation/kling-4.0 with the documented body, and each query /tasks (kling long image)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "var calls = pm.response.json().data[0].calls;",
+              "var creates = calls.filter(function (c) { return c.method === 'POST'; });",
+              "var queries = calls.filter(function (c) { return c.method === 'GET'; });",
+              "pm.test('two creates on the long image path, two queries on /tasks', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(creates.map(function (c) { return c.path; }), JSON.stringify(calls)).to.eql(['/long-image-generation/kling-4.0', '/long-image-generation/kling-4.0']);",
+              "  pm.expect(queries.map(function (c) { return c.path + '?' + c.query; })).to.eql(['/tasks?task_ids=893605946402812001', '/tasks?task_ids=893605946402812002']);",
+              "});",
+              "pm.test('the ecommerce body: the prompt, the reference images, skill, length and resolution', function () {",
+              "  pm.expect(creates[0].body).to.eql({",
+              "    contents: [",
+              "      { type: 'prompt', text: 'a complete product detail page for the coffee machine in @image_1, with its key visual and selling points' },",
+              "      { type: 'refer_image', url: 'https://example.test/coffee-machine.png', id: 'image_1' },",
+              "      { type: 'refer_image', url: 'https://example.test/coffee-machine-side.png', id: 'image_2' }",
+              "    ],",
+              "    settings: { skill: 'ecommerce', length: 'long', resolution: '2k' },",
+              "    options: { external_task_id: 'tk_683_ecommerce' }",
+              "  });",
+              "});",
+              "pm.test('the webpage body: the style and subject references, no length', function () {",
+              "  pm.expect(creates[1].body).to.eql({",
+              "    contents: [",
+              "      { type: 'prompt', text: 'a long visual for a specialty coffee brand website in the style of @style_image, built around @subject_image' },",
+              "      { type: 'style_refer_image', url: 'https://example.test/brand-style.png', id: 'style_image' },",
+              "      { type: 'subject_refer_image', url: 'c3ViamVjdA==', id: 'subject_image' }",
+              "    ],",
+              "    settings: { skill: 'webpage' }",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{providerErrorFixtureUrl}}/__kling-calls",
+          "host": [
+            "{{providerErrorFixtureUrl}}"
+          ],
+          "path": [
+            "__kling-calls"
+          ]
+        }
+      }
+    },
+    {
+      "name": "683.7 [EXPECT-400] /v1/images/generations/tasks - an ecommerce long image with no reference image is refused - kling/kling-image-4.0-long (kling long image)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('input_images is refused as caller_unsupported_parameter naming the field', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(400);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields && j.extra_fields.error_type, 'error_type: ' + pm.response.text()).to.eql('caller_unsupported_parameter');",
+              "  pm.expect(j.error && j.error.param, 'error.param: ' + pm.response.text()).to.eql('input_images');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-4.0-long\",\n  \"prompt\": \"a product detail page\",\n  \"long_image_skill\": \"ecommerce\"\n}"
+        }
+      }
+    },
+    {
+      "name": "683.8 [EXPECT-400] /v1/images/generations/tasks - a length on a webpage long image is refused - kling/kling-image-4.0-long (kling long image)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('long_image_length is refused as caller_unsupported_parameter naming the field', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(400);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields && j.extra_fields.error_type, 'error_type: ' + pm.response.text()).to.eql('caller_unsupported_parameter');",
+              "  pm.expect(j.error && j.error.param, 'error.param: ' + pm.response.text()).to.eql('long_image_length');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-4.0-long\",\n  \"prompt\": \"a brand website\",\n  \"long_image_skill\": \"webpage\",\n  \"long_image_length\": \"short\"\n}"
+        }
+      }
+    },
+    {
+      "name": "683.9 [EXPECT-400] /v1/images/generations/tasks - a long image skill on Image 4.0 is refused - kling/kling-image-4.0 (kling long image)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('long_image_skill is refused as caller_unsupported_parameter naming the field', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(400);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields && j.extra_fields.error_type, 'error_type: ' + pm.response.text()).to.eql('caller_unsupported_parameter');",
+              "  pm.expect(j.error && j.error.param, 'error.param: ' + pm.response.text()).to.eql('long_image_skill');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-4.0\",\n  \"prompt\": \"a brand website\",\n  \"long_image_skill\": \"webpage\"\n}"
+        }
+      }
+    },
+    {
+      "name": "683.10 [EXPECT-400] /v1/images/generations - a long image skill is refused for a provider that does not declare it, before any upstream call - openai/gpt-image-1.5 (kling long image)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('core refuses long_image_skill as caller_unsupported_parameter naming the field', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(400);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields && j.extra_fields.error_type, 'error_type: ' + pm.response.text()).to.eql('caller_unsupported_parameter');",
+              "  pm.expect(j.error && j.error.param, 'error.param: ' + pm.response.text()).to.eql('long_image_skill');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-api-key",
+            "value": "local-error-fixture"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"openai/gpt-image-1.5\",\n  \"prompt\": \"a brand website\",\n  \"long_image_skill\": \"webpage\"\n}"
+        }
+      }
+    },
+    {
+      "name": "683.11 the fixture saw one call per create and per query, none from a refused request (kling long image)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('two creates and two queries reached Kling', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var calls = pm.response.json().data[0].calls;",
+              "  pm.expect(calls.filter(function (c) { return c.method === 'POST'; }).length, JSON.stringify(calls)).to.eql(2);",
+              "  pm.expect(calls.filter(function (c) { return c.method === 'GET'; }).length, JSON.stringify(calls)).to.eql(2);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{providerErrorFixtureUrl}}/__kling-calls",
+          "host": [
+            "{{providerErrorFixtureUrl}}"
+          ],
+          "path": [
+            "__kling-calls"
+          ]
+        }
+      }
+    }
+  ]
+}
