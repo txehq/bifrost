@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"strconv"
 	"strings"
@@ -2384,5 +2385,118 @@ func TestVertexVideoDownloadServesTheNamedGCSVideo(t *testing.T) {
 	defer mu.Unlock()
 	if len(reads) != readsBefore {
 		t.Fatalf("a refused index read %d objects from the bucket", len(reads)-readsBefore)
+	}
+}
+
+// TestVertexVideoCreateGoesToTheConfiguredBaseURL (TXE-9313): a Veo create sent through a provider
+// whose network_config.base_url is set arrives at that base, with the path and the API-key query the
+// regional Vertex host would have received. Tokun's offline probe answers Vertex this way.
+func TestVertexVideoCreateGoesToTheConfiguredBaseURL(t *testing.T) {
+	var mu sync.Mutex
+	var gotPath, gotKey string
+	standIn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		gotPath, gotKey = r.URL.Path, r.URL.Query().Get("key")
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"name":"projects/proj/locations/us-central1/publishers/google/models/veo-3.1-generate-001/operations/op-1"}`)
+	}))
+	defer standIn.Close()
+
+	config := &schemas.ProviderConfig{NetworkConfig: schemas.NetworkConfig{
+		BaseURL:                        standIn.URL + "/vertex/",
+		AllowPrivateNetwork:            true,
+		DefaultRequestTimeoutInSeconds: 10,
+	}}
+	provider, err := NewVertexProvider(config, nil)
+	if err != nil {
+		t.Fatalf("NewVertexProvider: %v", err)
+	}
+	key := schemas.Key{Value: *schemas.NewSecretVar("api-key"), VertexKeyConfig: &schemas.VertexKeyConfig{
+		ProjectID: *schemas.NewSecretVar("proj"),
+		Region:    *schemas.NewSecretVar("us-central1"),
+	}}
+	input := schemas.VideoGenerationInput{Prompt: "a marble on a track"}
+	_, bifrostErr := provider.VideoGeneration(schemas.NewBifrostContext(context.Background(), schemas.NoDeadline), key,
+		&schemas.BifrostVideoGenerationRequest{Provider: schemas.Vertex, Model: "veo-3.1-generate-001", Input: &input})
+	if bifrostErr != nil {
+		t.Fatalf("VideoGeneration: %+v", bifrostErr)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if want := "/vertex/v1/projects/proj/locations/us-central1/publishers/google/models/veo-3.1-generate-001:predictLongRunning"; gotPath != want {
+		t.Fatalf("the stand-in got %q, want %q", gotPath, want)
+	}
+	if gotKey != "api-key" {
+		t.Fatalf("the stand-in got key %q, want the key's API key", gotKey)
+	}
+}
+
+// TestVertexAPIURLKeepsTheVertexHostWithoutABaseURL (TXE-9313): without network_config.base_url a
+// request goes to the host its URL names, the regional googleapis host as before; with one, the
+// scheme and host are replaced and the path and query kept.
+func TestVertexAPIURLKeepsTheVertexHostWithoutABaseURL(t *testing.T) {
+	regional := getCompleteURLForGeminiEndpoint("veo-3.1-generate-001", "us-central1", "proj", "", ":predictLongRunning") + "?key=k"
+	if !strings.HasPrefix(regional, "https://us-central1-aiplatform.googleapis.com/v1/projects/proj/") {
+		t.Fatalf("the builder made %q, want the regional host", regional)
+	}
+	cases := []struct {
+		base, raw, want string
+	}{
+		{"", regional, regional},
+		{"http://127.0.0.1:9000", regional, "http://127.0.0.1:9000/v1/projects/proj/locations/us-central1/publishers/google/models/veo-3.1-generate-001:predictLongRunning?key=k"},
+		{"http://127.0.0.1:9000/prefix/", "https://aiplatform.us.rep.googleapis.com/v1/projects/p/locations/us/batchPredictionJobs?pageSize=2", "http://127.0.0.1:9000/prefix/v1/projects/p/locations/us/batchPredictionJobs?pageSize=2"},
+		{"http://127.0.0.1:9000", "https://aiplatform.googleapis.com?x=1", "http://127.0.0.1:9000?x=1"},
+	}
+	for _, tc := range cases {
+		provider, err := NewVertexProvider(&schemas.ProviderConfig{NetworkConfig: schemas.NetworkConfig{BaseURL: tc.base}}, nil)
+		if err != nil {
+			t.Fatalf("NewVertexProvider: %v", err)
+		}
+		if got := provider.apiURL(tc.raw); got != tc.want {
+			t.Errorf("base %q: apiURL(%q) = %q, want %q", tc.base, tc.raw, got, tc.want)
+		}
+	}
+}
+
+// TestEveryVertexAPIRequestGoesThroughAPIURL (TXE-9313) keeps network_config.base_url applying to
+// every Vertex API request: each request address the package sets goes through provider.apiURL, but
+// for the ones that are not the Vertex API (Cloud Storage reads and writes, and a video URL the
+// response hands back), named here by what they set.
+func TestEveryVertexAPIRequestGoesThroughAPIURL(t *testing.T) {
+	notTheVertexAPI := []string{"gcsStorageBase", "gcsUploadBase", "storageBase", "(*video.URL)", "SetRequestURI(uri)"}
+	files, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked := 0
+	for _, f := range files {
+		name := f.Name()
+		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		src, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, line := range strings.Split(string(src), "\n") {
+			if !strings.Contains(line, "SetRequestURI(") {
+				continue
+			}
+			checked++
+			if strings.Contains(line, "SetRequestURI(provider.apiURL(") {
+				continue
+			}
+			exempt := false
+			for _, marker := range notTheVertexAPI {
+				exempt = exempt || strings.Contains(line, marker)
+			}
+			if !exempt {
+				t.Errorf("%s:%d sets a request address without provider.apiURL, so network_config.base_url does not reach it: %s", name, i+1, strings.TrimSpace(line))
+			}
+		}
+	}
+	if checked < 30 {
+		t.Fatalf("found %d request addresses in the package, want the 38 it sets: the scan is reading the wrong directory", checked)
 	}
 }

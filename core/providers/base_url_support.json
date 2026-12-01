@@ -71,9 +71,8 @@
       "base_url": "honours"
     },
     "vertex": {
-      "base_url": "ignores",
-      "host_from": "<region>-aiplatform.googleapis.com (or aiplatform.googleapis.com for global) built from vertex_key_config.region; OAuth goes to Google's token endpoints",
-      "fixture": "no host override exists: cover Vertex with Go tests that swap the provider's client, and keep it out of fixture configs (an offline run refuses its hosts, naming them)"
+      "base_url": "honours",
+      "note": "base_url replaces the scheme and host of every Vertex API request (TXE-9313; without it the host is <region>-aiplatform.googleapis.com, or aiplatform.googleapis.com for global). Google's OAuth token endpoints and Cloud Storage keep their hosts, so a fixture key authenticates with an API key (the key's value) and its video output is not a gs:// URI"
     },
     "volcengine": {
       "base_url": "honours"

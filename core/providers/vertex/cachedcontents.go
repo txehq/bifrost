@@ -180,7 +180,7 @@ func (provider *VertexProvider) CachedContentCreate(ctx *schemas.BifrostContext,
 
 	requestURL := vertexCachedContentBaseURL(region, projectID)
 	providerUtils.SetExtraHeaders(ctx, req, provider.networkConfig.ExtraHeaders, nil)
-	req.SetRequestURI(requestURL)
+	req.SetRequestURI(provider.apiURL(requestURL))
 	req.Header.SetMethod(http.MethodPost)
 	req.Header.SetContentType("application/json")
 	if authErr := provider.vertexAuthHeaders(req, key); authErr != nil {
@@ -253,7 +253,7 @@ func (provider *VertexProvider) cachedContentListByKey(ctx *schemas.BifrostConte
 	}
 
 	providerUtils.SetExtraHeaders(ctx, req, provider.networkConfig.ExtraHeaders, nil)
-	req.SetRequestURI(requestURL)
+	req.SetRequestURI(provider.apiURL(requestURL))
 	req.Header.SetMethod(http.MethodGet)
 	req.Header.SetContentType("application/json")
 	if authErr := provider.vertexAuthHeaders(req, key); authErr != nil {
@@ -332,7 +332,7 @@ func (provider *VertexProvider) cachedContentRetrieveByKey(ctx *schemas.BifrostC
 	requestURL := fmt.Sprintf("%s/%s", getVertexAPIBaseURL(region, "v1"), name)
 
 	providerUtils.SetExtraHeaders(ctx, req, provider.networkConfig.ExtraHeaders, nil)
-	req.SetRequestURI(requestURL)
+	req.SetRequestURI(provider.apiURL(requestURL))
 	req.Header.SetMethod(http.MethodGet)
 	req.Header.SetContentType("application/json")
 	if authErr := provider.vertexAuthHeaders(req, key); authErr != nil {
@@ -441,7 +441,7 @@ func (provider *VertexProvider) cachedContentUpdateByKey(ctx *schemas.BifrostCon
 	}
 
 	providerUtils.SetExtraHeaders(ctx, req, provider.networkConfig.ExtraHeaders, nil)
-	req.SetRequestURI(requestURL)
+	req.SetRequestURI(provider.apiURL(requestURL))
 	req.Header.SetMethod(http.MethodPatch)
 	req.Header.SetContentType("application/json")
 	if authErr := provider.vertexAuthHeaders(req, key); authErr != nil {
@@ -534,7 +534,7 @@ func (provider *VertexProvider) cachedContentDeleteByKey(ctx *schemas.BifrostCon
 	requestURL := fmt.Sprintf("%s/%s", getVertexAPIBaseURL(region, "v1"), name)
 
 	providerUtils.SetExtraHeaders(ctx, req, provider.networkConfig.ExtraHeaders, nil)
-	req.SetRequestURI(requestURL)
+	req.SetRequestURI(provider.apiURL(requestURL))
 	req.Header.SetMethod(http.MethodDelete)
 	if authErr := provider.vertexAuthHeaders(req, key); authErr != nil {
 		return nil, 0, authErr

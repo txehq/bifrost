@@ -215,6 +215,7 @@ type VertexProvider struct {
 	streamingClient     *fasthttp.Client      // HTTP client for streaming API requests (no ReadTimeout; idle governed by NewIdleTimeoutReader)
 	authHTTPClient      *http.Client          // net/http client for OAuth token exchange and refresh, routed through proxy_config like the fasthttp clients
 	networkConfig       schemas.NetworkConfig // Network configuration including extra headers
+	apiBase             string                // network_config.base_url without a trailing slash; empty sends each request to its Vertex host (fork, TXE-9313)
 	sendBackRawRequest  bool                  // Whether to include raw request in BifrostResponse
 	sendBackRawResponse bool                  // Whether to include raw response in BifrostResponse
 
@@ -253,6 +254,7 @@ func NewVertexProvider(config *schemas.ProviderConfig, logger schemas.Logger) (*
 		streamingClient:     streamingClient,
 		authHTTPClient:      providerUtils.NewProviderHTTPClient(config.ProxyConfig, config.NetworkConfig, logger),
 		networkConfig:       config.NetworkConfig,
+		apiBase:             strings.TrimRight(config.NetworkConfig.BaseURL, "/"),
 		sendBackRawRequest:  config.SendBackRawRequest,
 		sendBackRawResponse: config.SendBackRawResponse,
 	}, nil
@@ -459,7 +461,7 @@ func (provider *VertexProvider) listModelsByKey(ctx *schemas.BifrostContext, key
 			resp := fasthttp.AcquireResponse()
 
 			req.Header.SetMethod(http.MethodGet)
-			req.SetRequestURI(requestURL)
+			req.SetRequestURI(provider.apiURL(requestURL))
 			req.Header.SetContentType("application/json")
 			providerUtils.SetExtraHeaders(ctx, req, provider.networkConfig.ExtraHeaders, nil)
 			req.Header.Set("Authorization", "Bearer "+token.AccessToken)
@@ -945,7 +947,7 @@ func (provider *VertexProvider) ChatCompletion(ctx *schemas.BifrostContext, key 
 		req.Header.Set("Authorization", "Bearer "+token.AccessToken)
 	}
 
-	req.SetRequestURI(completeURL)
+	req.SetRequestURI(provider.apiURL(completeURL))
 	usedLargePayloadBody := providerUtils.ApplyLargePayloadRequestBody(ctx, req)
 	if !usedLargePayloadBody {
 		req.SetBody(jsonBody)
@@ -1389,7 +1391,7 @@ func (provider *VertexProvider) Responses(ctx *schemas.BifrostContext, key schem
 		}
 		req.Header.Set("Authorization", "Bearer "+token.AccessToken)
 
-		req.SetRequestURI(url)
+		req.SetRequestURI(provider.apiURL(url))
 		usedLargePayloadBody := providerUtils.ApplyLargePayloadRequestBody(ctx, req)
 		if !usedLargePayloadBody {
 			req.SetBody(jsonBody)
@@ -1557,7 +1559,7 @@ func (provider *VertexProvider) Responses(ctx *schemas.BifrostContext, key schem
 			req.Header.Set("Authorization", "Bearer "+token.AccessToken)
 		}
 
-		req.SetRequestURI(url)
+		req.SetRequestURI(provider.apiURL(url))
 		usedLargePayloadBody := providerUtils.ApplyLargePayloadRequestBody(ctx, req)
 		if !usedLargePayloadBody {
 			req.SetBody(jsonBody)
@@ -1902,7 +1904,7 @@ func (provider *VertexProvider) Embedding(ctx *schemas.BifrostContext, key schem
 		req.Header.Set("Authorization", "Bearer "+token.AccessToken)
 	}
 
-	req.SetRequestURI(completeURL)
+	req.SetRequestURI(provider.apiURL(completeURL))
 
 	usedLargePayloadBody := providerUtils.ApplyLargePayloadRequestBody(ctx, req)
 	if !usedLargePayloadBody {
@@ -2048,7 +2050,7 @@ func (provider *VertexProvider) Rerank(ctx *schemas.BifrostContext, key schemas.
 	}()
 
 	req.Header.SetMethod(http.MethodPost)
-	req.SetRequestURI(completeURL)
+	req.SetRequestURI(provider.apiURL(completeURL))
 	req.Header.SetContentType("application/json")
 	req.Header.Set("X-Goog-User-Project", projectID)
 
@@ -2311,7 +2313,7 @@ func (provider *VertexProvider) ImageGeneration(ctx *schemas.BifrostContext, key
 		req.Header.Set("Authorization", "Bearer "+token.AccessToken)
 	}
 
-	req.SetRequestURI(completeURL)
+	req.SetRequestURI(provider.apiURL(completeURL))
 	usedLargePayloadBody := providerUtils.ApplyLargePayloadRequestBody(ctx, req)
 	if !usedLargePayloadBody {
 		req.SetBody(jsonBody)
@@ -2526,7 +2528,7 @@ func (provider *VertexProvider) ImageEdit(ctx *schemas.BifrostContext, key schem
 		req.Header.Set("Authorization", "Bearer "+token.AccessToken)
 	}
 
-	req.SetRequestURI(completeURL)
+	req.SetRequestURI(provider.apiURL(completeURL))
 	usedLargePayloadBody := providerUtils.ApplyLargePayloadRequestBody(ctx, req)
 	if !usedLargePayloadBody {
 		req.SetBody(jsonBody)
@@ -2704,7 +2706,7 @@ func (provider *VertexProvider) VideoGeneration(ctx *schemas.BifrostContext, key
 		req.Header.Set("Authorization", "Bearer "+token.AccessToken)
 	}
 
-	req.SetRequestURI(completeURL)
+	req.SetRequestURI(provider.apiURL(completeURL))
 	req.SetBody(jsonData)
 
 	latency, bifrostErr, wait := providerUtils.MakeRequestWithContext(ctx, provider.client, req, resp)
@@ -2824,7 +2826,7 @@ func (provider *VertexProvider) VideoRetrieve(ctx *schemas.BifrostContext, key s
 		req.Header.Set("Authorization", "Bearer "+token.AccessToken)
 	}
 
-	req.SetRequestURI(completeURL)
+	req.SetRequestURI(provider.apiURL(completeURL))
 	req.SetBody(jsonBody)
 
 	latency, bifrostErr, wait := providerUtils.MakeRequestWithContext(ctx, provider.client, req, resp)
@@ -3312,7 +3314,7 @@ func (provider *VertexProvider) BatchCreate(ctx *schemas.BifrostContext, key sch
 	defer fasthttp.ReleaseRequest(req)
 	defer fasthttp.ReleaseResponse(resp)
 
-	req.SetRequestURI(baseURL + "/batchPredictionJobs")
+	req.SetRequestURI(provider.apiURL(baseURL + "/batchPredictionJobs"))
 	req.Header.SetMethod(http.MethodPost)
 	req.Header.SetContentType("application/json")
 	providerUtils.SetExtraHeaders(ctx, req, provider.networkConfig.ExtraHeaders, nil)
@@ -3445,7 +3447,7 @@ func (provider *VertexProvider) batchListByKey(ctx *schemas.BifrostContext, key 
 	defer fasthttp.ReleaseRequest(req)
 	defer fasthttp.ReleaseResponse(resp)
 
-	req.SetRequestURI(baseURL + "/batchPredictionJobs?" + params.Encode())
+	req.SetRequestURI(provider.apiURL(baseURL + "/batchPredictionJobs?" + params.Encode()))
 	req.Header.SetMethod(http.MethodGet)
 	providerUtils.SetExtraHeaders(ctx, req, provider.networkConfig.ExtraHeaders, nil)
 	req.Header.Set("Authorization", authHeader)
@@ -3547,7 +3549,7 @@ func (provider *VertexProvider) vertexGetBatchJob(ctx *schemas.BifrostContext, k
 	defer fasthttp.ReleaseRequest(req)
 	defer fasthttp.ReleaseResponse(resp)
 
-	req.SetRequestURI(jobURL)
+	req.SetRequestURI(provider.apiURL(jobURL))
 	req.Header.SetMethod(http.MethodGet)
 	providerUtils.SetExtraHeaders(ctx, req, provider.networkConfig.ExtraHeaders, nil)
 	req.Header.Set("Authorization", authHeader)
@@ -3612,7 +3614,7 @@ func (provider *VertexProvider) batchCancelByKey(ctx *schemas.BifrostContext, ke
 	defer fasthttp.ReleaseRequest(req)
 	defer fasthttp.ReleaseResponse(resp)
 
-	req.SetRequestURI(jobURL + ":cancel")
+	req.SetRequestURI(provider.apiURL(jobURL + ":cancel"))
 	req.Header.SetMethod(http.MethodPost)
 	req.Header.SetContentType("application/json")
 	providerUtils.SetExtraHeaders(ctx, req, provider.networkConfig.ExtraHeaders, nil)
@@ -3683,7 +3685,7 @@ func (provider *VertexProvider) batchDeleteByKey(ctx *schemas.BifrostContext, ke
 	defer fasthttp.ReleaseRequest(req)
 	defer fasthttp.ReleaseResponse(resp)
 
-	req.SetRequestURI(jobURL)
+	req.SetRequestURI(provider.apiURL(jobURL))
 	req.Header.SetMethod(http.MethodDelete)
 	providerUtils.SetExtraHeaders(ctx, req, provider.networkConfig.ExtraHeaders, nil)
 	req.Header.Set("Authorization", authHeader)
@@ -4762,7 +4764,7 @@ func (provider *VertexProvider) CountTokens(ctx *schemas.BifrostContext, key sch
 		req.Header.Set("Authorization", "Bearer "+token.AccessToken)
 	}
 
-	req.SetRequestURI(completeURL)
+	req.SetRequestURI(provider.apiURL(completeURL))
 	usedLargePayloadBody := providerUtils.ApplyLargePayloadRequestBody(ctx, req)
 	if !usedLargePayloadBody {
 		req.SetBody(jsonBody)
@@ -4985,7 +4987,7 @@ func (provider *VertexProvider) Passthrough(
 		fasthttpReq.Header.Set("Authorization", "Bearer "+token.AccessToken)
 	}
 
-	fasthttpReq.SetRequestURI(requestURL)
+	fasthttpReq.SetRequestURI(provider.apiURL(requestURL))
 
 	// Set extra headers from provider network config
 	providerUtils.SetExtraHeaders(ctx, fasthttpReq, provider.networkConfig.ExtraHeaders, nil)
@@ -5142,7 +5144,7 @@ func (provider *VertexProvider) PassthroughStream(
 		fasthttpReq.Header.Set("Authorization", "Bearer "+token.AccessToken)
 	}
 
-	fasthttpReq.SetRequestURI(requestURL)
+	fasthttpReq.SetRequestURI(provider.apiURL(requestURL))
 
 	providerUtils.SetExtraHeaders(ctx, fasthttpReq, provider.networkConfig.ExtraHeaders, nil)
 

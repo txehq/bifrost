@@ -10,7 +10,7 @@ Vertex AI is Google's unified ML platform providing access to Google's Gemini mo
 
 - **Multi-model support** - Unified interface for Gemini, Anthropic, and third-party models
 - **OAuth2 authentication** - Service account credentials with automatic token refresh
-- **Project and region management** - Automatic endpoint construction from GCP project/region
+- **Project and region management** - Automatic endpoint construction from GCP project/region. When `network_config.base_url` is set, every Vertex API request goes to that base instead of the regional `aiplatform.googleapis.com` host, keeping its path and query; Google's OAuth token endpoints and Cloud Storage keep their own hosts
 - **Model routing** - Automatic provider detection (Gemini vs Anthropic) based on model name
 - **Request conversion** - Conversion to underlying provider format (Gemini or Anthropic)
 - **Embeddings support** - Vector generation with task type and truncation options
