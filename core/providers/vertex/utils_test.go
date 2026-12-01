@@ -2459,6 +2459,24 @@ func TestVertexAPIURLKeepsTheVertexHostWithoutABaseURL(t *testing.T) {
 	}
 }
 
+// BenchmarkVertexAPIURL (TXE-9313) is the cost apiURL adds to every Vertex API request: with no
+// base URL (every deployment that sets none), and with one.
+func BenchmarkVertexAPIURL(b *testing.B) {
+	raw := getCompleteURLForGeminiEndpoint("veo-3.1-generate-001", "us-central1", "proj", "", ":predictLongRunning") + "?key=k"
+	for _, tc := range []struct{ name, base string }{{"no_base_url", ""}, {"base_url", "http://127.0.0.1:9000/vertex"}} {
+		provider, err := NewVertexProvider(&schemas.ProviderConfig{NetworkConfig: schemas.NetworkConfig{BaseURL: tc.base}}, nil)
+		if err != nil {
+			b.Fatalf("NewVertexProvider: %v", err)
+		}
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				_ = provider.apiURL(raw)
+			}
+		})
+	}
+}
+
 // TestEveryVertexAPIRequestGoesThroughAPIURL (TXE-9313) keeps network_config.base_url applying to
 // every Vertex API request: each request address the package sets goes through provider.apiURL, but
 // for the ones that are not the Vertex API (Cloud Storage reads and writes, and a video URL the
