@@ -4,9 +4,15 @@
 
 Official Helm charts for deploying [Bifrost](https://github.com/txehq/bifrost) - a high-performance AI gateway with unified interface for multiple providers.
 
-**Latest Version:** 2.1.51 (prereleases 2.1.52-sync.16, 2.1.52-sync.15, 2.1.52-sync.14, 2.1.52-sync.13, 2.1.52-sync.12, 2.1.52-sync.11, 2.1.52-sync.10, 2.1.52-sync.9, 2.1.52-sync.8, 2.1.52-sync.7, 2.1.52-sync.6, 2.1.52-sync.5, 2.1.52-sync.4, 2.1.52-sync.3, 2.1.52-sync.2 and 2.1.52-sync.1 carry the changes below; install them with `--devel`)
+**Latest Version:** 2.1.51 (prereleases 2.1.52-sync.17, 2.1.52-sync.16, 2.1.52-sync.15, 2.1.52-sync.14, 2.1.52-sync.13, 2.1.52-sync.12, 2.1.52-sync.11, 2.1.52-sync.10, 2.1.52-sync.9, 2.1.52-sync.8, 2.1.52-sync.7, 2.1.52-sync.6, 2.1.52-sync.5, 2.1.52-sync.4, 2.1.52-sync.3, 2.1.52-sync.2 and 2.1.52-sync.1 carry the changes below; install them with `--devel`)
 
 ## Changelog
+
+### 2.1.52-sync.17 (prerelease)
+
+The prerelease chart for transport v2.4.0-sync.17. Its templates, values and values schema are unchanged from 2.1.52-sync.16, so a chart that renders today renders the same `config.json`:
+
+- `appVersion` is now `2.4.0-sync.17`, so an empty `image.tag` selects `v2.4.0-sync.17`. That transport serves the six Kling image models on the image task routes and prices them by fork pricing rows; sends every Vertex API request to `network_config.base_url` when it is set; passes a Veo create's `person_generation` to Vertex; and prices a custom provider's video answer by its base provider's defaults. The image fields `scene_image`, `style_image`, `subject_image`, `long_image_skill` and `long_image_length` are refused for every provider but `kling`. Read the transport changelog before upgrading. It adds three expand-only configstore migrations (nullable pricing columns), so v2.4.0-sync.16 runs on its schema.
 
 ### 2.1.52-sync.16 (prerelease)
 

@@ -1,0 +1,15 @@
+---
+title: "v2.1.52-sync.17"
+description: "Helm v2.1.52-sync.17 prerelease changelog - 2026-12-02"
+---
+
+<Update label="Bifrost Helm" description="v2.1.52-sync.17 (prerelease)">
+
+## Changelog
+
+Prerelease of the txehq fork for transport v2.4.0-sync.17; the stable chart stays 2.1.51 until a stable version supersedes it. Install this one with `helm install --devel` or `--version 2.1.52-sync.17`.
+
+- The chart's templates, values and values schema are unchanged from 2.1.52-sync.16, so a chart that renders today renders the same `config.json`.
+- `appVersion` is now `2.4.0-sync.17`, so an empty `image.tag` selects `v2.4.0-sync.17`. That transport serves the six Kling image models on the image task routes (Image 4.0 with series and 8K, its long image, 3.0, 3.0 Omni, O1 and 2.1 with its multi-image route) and prices them by fork pricing rows; sends every Vertex API request to `network_config.base_url` when it is set; passes a Veo create's `person_generation` to Vertex; and prices a custom provider's video answer by its base provider's defaults. The image fields `scene_image`, `style_image`, `subject_image`, `long_image_skill` and `long_image_length` are refused for every provider but `kling`. It adds three expand-only configstore migrations (nullable pricing columns), so v2.4.0-sync.16 runs on its schema. Read the transport changelog before upgrading.
+
+</Update>
