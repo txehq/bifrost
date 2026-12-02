@@ -86,8 +86,8 @@ ImageGenerationRequest:
           enum: [ecommerce, webpage]
           description: |
             The skill of a long image (Kling Image 4.0's long image, model kling-image-4.0-long):
-            an ecommerce product detail page or a webpage design. Only providers that declare it
-            take it.
+            an ecommerce product detail page or a webpage design (the default). Only providers
+            that declare it take it.
         long_image_length:
           type: string
           enum: [short, medium, long]

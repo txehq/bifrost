@@ -2932,7 +2932,7 @@
                           "ecommerce",
                           "webpage"
                         ],
-                        "description": "The skill of a long image (Kling Image 4.0's long image, model kling-image-4.0-long):\nan ecommerce product detail page or a webpage design. Only providers that declare it\ntake it.\n"
+                        "description": "The skill of a long image (Kling Image 4.0's long image, model kling-image-4.0-long):\nan ecommerce product detail page or a webpage design (the default). Only providers\nthat declare it take it.\n"
                       },
                       "long_image_length": {
                         "type": "string",
@@ -4763,7 +4763,7 @@
                               "ecommerce",
                               "webpage"
                             ],
-                            "description": "The skill of a long image (Kling Image 4.0's long image, model kling-image-4.0-long):\nan ecommerce product detail page or a webpage design. Only providers that declare it\ntake it.\n"
+                            "description": "The skill of a long image (Kling Image 4.0's long image, model kling-image-4.0-long):\nan ecommerce product detail page or a webpage design (the default). Only providers\nthat declare it take it.\n"
                           },
                           "long_image_length": {
                             "type": "string",
@@ -13848,7 +13848,7 @@
                           "ecommerce",
                           "webpage"
                         ],
-                        "description": "The skill of a long image (Kling Image 4.0's long image, model kling-image-4.0-long):\nan ecommerce product detail page or a webpage design. Only providers that declare it\ntake it.\n"
+                        "description": "The skill of a long image (Kling Image 4.0's long image, model kling-image-4.0-long):\nan ecommerce product detail page or a webpage design (the default). Only providers\nthat declare it take it.\n"
                       },
                       "long_image_length": {
                         "type": "string",

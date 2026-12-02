@@ -546,6 +546,156 @@
           ]
         }
       }
+    },
+    {
+      "name": "683.12 kling/kling-image-4.0-long POST /v1/images/generations/tasks - a request with no long_image_skill is a webpage design (kling long image)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the create is accepted as one image', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().id).to.eql('893605946402812003%7Ckling-image-4.0-long%7C1:kling');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-4.0-long\",\n  \"prompt\": \"a long visual for a bakery website\"\n}"
+        }
+      }
+    },
+    {
+      "name": "683.13 kling/kling-image-4.0-long POST /v1/images/generations/tasks - an ecommerce request with no long_image_length is medium (kling long image)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the create is accepted as one image', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  pm.expect(pm.response.json().id).to.eql('893605946402812004%7Ckling-image-4.0-long%7C1:kling');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations",
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"kling/kling-image-4.0-long\",\n  \"prompt\": \"a product detail page for the kettle in @image_1\",\n  \"long_image_skill\": \"ecommerce\",\n  \"input_images\": [\"https://example.test/kettle.png\"]\n}"
+        }
+      }
+    },
+    {
+      "name": "683.14 Kling received settings.skill webpage for the request with no skill, and settings.length medium for the ecommerce request with no length (kling long image)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('providerErrorFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('the defaults are sent to Kling', function () {",
+              "  pm.expect(pm.response.code, 'failed: ' + pm.response.text()).to.eql(200);",
+              "  var creates = pm.response.json().data[0].calls.filter(function (c) { return c.method === 'POST'; });",
+              "  pm.expect(creates.length, JSON.stringify(creates)).to.eql(4);",
+              "  pm.expect(creates[2].body.settings).to.eql({ skill: 'webpage' });",
+              "  pm.expect(creates[3].body.settings).to.eql({ skill: 'ecommerce', length: 'medium' });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{providerErrorFixtureUrl}}/__kling-calls",
+          "host": [
+            "{{providerErrorFixtureUrl}}"
+          ],
+          "path": [
+            "__kling-calls"
+          ]
+        }
+      }
     }
   ]
 }
