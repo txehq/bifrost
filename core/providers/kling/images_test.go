@@ -821,7 +821,7 @@ func TestKlingLongImageCreate(t *testing.T) {
 			skill: "webpage", size: "1K", inputs: 2,
 		},
 		{
-			name: "a request with no skill is sent and billed as a webpage design",
+			name:   "a request with no skill is sent and billed as a webpage design",
 			params: &schemas.ImageGenerationParameters{StyleImage: schemas.Ptr("https://example.test/style.png")},
 			want: `{"contents":[{"type":"prompt","text":"a red fox in the snow, @image_1 as the style"},` +
 				`{"type":"style_refer_image","url":"https://example.test/style.png","id":"style_image"}],` +
