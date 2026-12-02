@@ -250,14 +250,14 @@ The task id is `{Kling task id}|{model}|{images asked for}`, URL-encoded, with t
 
 | Bifrost field | Kling field |
 |---------------|-------------|
-| `long_image_skill`: `ecommerce` (a product detail page) or `webpage` (a webpage design), required | `settings.skill` |
-| `long_image_length`: `short`, `medium` (Kling's default) or `long`, ecommerce only | `settings.length` |
+| `long_image_skill`: `ecommerce` (a product detail page) or `webpage` (a webpage design, sent when the request names no skill) | `settings.skill` |
+| `long_image_length`: `short`, `medium` (sent when an ecommerce request names no length) or `long`, ecommerce only | `settings.length` |
 | `resolution`: `1K` (Kling's default) or `2K` | `settings.resolution` |
 | `input_images`, 1 to 3 and required for ecommerce, not taken for webpage | `contents[{type: "refer_image", id: "image_N"}]` |
 | `style_image`, webpage only, one image | `contents[{type: "style_refer_image", id: "style_image"}]` |
 | `subject_image`, webpage only, one image | `contents[{type: "subject_refer_image", id: "subject_image"}]` |
 
-The prompt refers to the inputs as `@image_1`, `@style_image` and `@subject_image`. `n` other than 1, `aspect_ratio`, a series, elements, a scene image and a negative prompt are refused with `400` `caller_unsupported_parameter`, as is a missing skill or one skill's inputs on the other.
+The prompt refers to the inputs as `@image_1`, `@style_image` and `@subject_image`. `n` other than 1, `aspect_ratio`, a series, elements, a scene image and a negative prompt are refused with `400` `caller_unsupported_parameter`, as is one skill's inputs on the other. A request is billed at the skill and length Kling receives, defaults included.
 
 ### Pricing
 

@@ -577,10 +577,21 @@ func (in *klingImageTaskInput) validateMultiImage() *schemas.BifrostError {
 }
 
 // validateLongImage refuses what Kling Image 4.0's long image cannot take (TXE-9319): it makes one
-// image (n is 1), needs a skill, and each skill takes its own inputs. ecommerce needs one to three
-// reference images (refer_image) and takes a length; webpage takes at most one style and one
-// subject reference image, no reference image and no length.
+// image (n is 1), and each skill takes its own inputs. ecommerce needs one to three reference
+// images (refer_image) and takes a length; webpage takes at most one style and one subject
+// reference image, no reference image and no length.
+//
+// A request that names no skill is a webpage design, the one skill that needs no image, and an
+// ecommerce request that names no length is medium, Kling's own default (agreed with TXE-9128:
+// Tokun prices a request at a priced field's default when the request leaves it out). Both
+// defaults are written into the input, so Kling receives the shape the request is billed at.
 func (in *klingImageTaskInput) validateLongImage() *schemas.BifrostError {
+	if in.longImageSkill == "" {
+		in.longImageSkill = klingLongSkillWebpage
+	}
+	if in.longImageSkill == klingLongSkillEcommerce && in.longImageLength == "" {
+		in.longImageLength = klingLongLengthDefault
+	}
 	if in.n != nil && *in.n != 1 {
 		return refuseKling("n", "kling: a long image request makes one image; n must be 1")
 	}
@@ -611,7 +622,7 @@ func (in *klingImageTaskInput) validateLongImage() *schemas.BifrostError {
 					"kling: an ecommerce long image takes no %s; send its reference images as input_images", field.name))
 			}
 		}
-		if in.longImageLength != "" && !slices.Contains(klingLongLengths, in.longImageLength) {
+		if !slices.Contains(klingLongLengths, in.longImageLength) {
 			return refuseKling("long_image_length", fmt.Sprintf("kling: long_image_length %q is not one of %s",
 				schemas.BoundEchoedName(in.longImageLength), strings.Join(klingLongLengths, ", ")))
 		}
@@ -622,8 +633,6 @@ func (in *klingImageTaskInput) validateLongImage() *schemas.BifrostError {
 		if in.longImageLength != "" {
 			return refuseKling("long_image_length", "kling: long_image_length applies to an ecommerce long image only")
 		}
-	case "":
-		return refuseKling("long_image_skill", fmt.Sprintf("kling: %s needs long_image_skill, ecommerce or webpage", in.model))
 	default:
 		return refuseKling("long_image_skill", fmt.Sprintf("kling: long_image_skill %q is not ecommerce or webpage",
 			schemas.BoundEchoedName(in.longImageSkill)))
@@ -782,15 +791,12 @@ func (in *klingImageTaskInput) billedParameters() *schemas.ImageGenerationRespon
 		Resolution:  strings.ToUpper(resolution),
 		AspectRatio: in.aspectRatio,
 	}
-	// A long image is priced by its skill and, for ecommerce, its length (Kling makes medium when
-	// none is sent).
+	// A long image is priced by its skill and, for ecommerce, its length, both set by
+	// validateLongImage when the request leaves them out.
 	if in.spec.longImage {
 		params.LongImageSkill = in.longImageSkill
 		if in.longImageSkill == klingLongSkillEcommerce {
 			params.LongImageLength = in.longImageLength
-			if params.LongImageLength == "" {
-				params.LongImageLength = klingLongLengthDefault
-			}
 		}
 	}
 	return params
