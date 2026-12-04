@@ -1828,6 +1828,9 @@ const wireAnswer = (path, body, bytes) => {
 	// Seedream generation and edit share Ark's one endpoint: the named fixture models of folder 312 (TXE-6605), and a
 	// delivered image for any other model (TXE-7051).
 	if (path === "/pp/byteplus/api/v3/images/generations") return seedreamAnswer(body);
+	// The same Seedream answers on the modelark and volcengine bases (folder 684, TXE-10000), whose base URL ends in
+	// /api/v3, so their image path is /images/generations under it.
+	if (isArkImagePathOnOvrBase(path)) return seedreamAnswer(body);
 	if (path === "/pp/minimax/v1/image_generation") {
 		const data = body.response_format === "base64" ? { image_base64: ["iVBORw0KGgo="] } : { image_urls: ["https://delivery.example.test/minimax/1.png?Expires=1"] };
 		return { status: 200, body: JSON.stringify({ id: "fixture-minimax-image", data, metadata: { success_count: "1", failed_count: "0" }, base_resp: { status_code: 0, status_msg: "success" } }) };
@@ -2580,6 +2583,9 @@ const vidvendorAnswer = (method, path) => {
 // call built on the vendor's own path, or one that still carries the literal placeholder, is a 404 that shows in
 // the wire.
 const OVR_ROOT = "/pp/ovr";
+// Seedream's image endpoint on the modelark and volcengine bases (folder 684, TXE-10000). It is answered, with its body
+// kept in /__wire, by the handler of every other /pp/ POST, not by the path-override routes below.
+const isArkImagePathOnOvrBase = (path) => path === `${OVR_ROOT}/modelark/images/generations` || path === `${OVR_ROOT}/volcengine/images/generations`;
 const OVR_BATCH_ID = "ob_485";
 const OVR_FILE_ID = "of_485";
 const OVR_BASES = ["anthropic", "gemini", "modelark", "volcengine", "replicate"];
@@ -2970,7 +2976,7 @@ const handleRequest = (req, res) => {
 		});
 		return undefined;
 	}
-	if (path.startsWith(OVR_ROOT + "/")) {
+	if (path.startsWith(OVR_ROOT + "/") && !isArkImagePathOnOvrBase(path)) {
 		req.resume();
 		req.on("end", () => {
 			wireCalls.push({ method: req.method, path, query: new URL(req.url, "http://localhost").search, body: "", key: ovrKeyName(req.headers) });

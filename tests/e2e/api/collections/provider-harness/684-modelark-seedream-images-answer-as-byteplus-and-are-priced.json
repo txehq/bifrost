@@ -1,0 +1,397 @@
+{
+  "name": "684. modelark Seedream images answer as byteplus, and are priced under a dollar budget (modelark seedream)",
+  "description": "TXE-10000. Local fixture regression: run with videoSettlementFixture=1 against the gateway of tests/e2e/api/provider_config/video-settlement.config.json, with tests/e2e/api/runners/provider-error-fixture.mjs as the only upstream and its price book. The config points byteplus at /pp/byteplus (Ark's bare host) and modelark at /pp/ovr/modelark (a base URL standing for one that ends in /api/v3), where the fixture answers Ark's image endpoint with the same Seedream answer and keeps each body in /__wire. modelark's images now go through byteplus's Ark image converters (core/providers/byteplus/arkimage.go): the same generation sends Ark the same body and returns the same answer on both, and modelark serves image edit. Before, modelark sent OpenAI's body (input_images, no image), read Ark's usage as OpenAI's, carried no expires_at, and refused edit as unsupported. Under a dollar budget, Seedream 5.5 on modelark is admitted, priced by the fork row byteplus/dola-seedream-5-5-261028, and a Seedream id with no row is still refused 403 model_unpriced, so the gate is on in this run.",
+  "item": [
+    {
+      "name": "684.1 byteplus/dola-seedream-5-5-261028 POST /v1/images/generations: Ark's body with the reference image, and Ark's image, size and usage on the answer (modelark seedream)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"model\": \"byteplus/dola-seedream-5-5-261028\", \"prompt\": \"a lighthouse at dusk\", \"size\": \"2048x2048\", \"output_format\": \"png\", \"background\": \"transparent\", \"input_images\": [\"https://cdn.example/reference.png\"]}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}",
+              "pm.collectionVariables.set('msArkBody', 'missing');",
+              "pm.collectionVariables.set('msAnswer', 'missing');",
+              "pm.sendRequest({ url: pm.variables.get('videoSettlementFixtureUrl') + '/__reset', method: 'POST' }, function (err, res) {",
+              "  pm.test('modelark seedream setup: the fixture was reset', function () {",
+              "    pm.expect(err, String(err)).to.equal(null);",
+              "    pm.expect(res.code, res.text()).to.equal(200);",
+              "  });",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}",
+              "var text = pm.response.text();",
+              "pm.test('modelark seedream: byteplus answers 200 with Ark\\'s image, size and usage', function () {",
+              "  pm.expect(pm.response.code, text).to.equal(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.data, text).to.have.length(1);",
+              "  pm.expect(j.size, text).to.equal('2048x2048');",
+              "  pm.expect(j.usage.output_images, text).to.equal(1);",
+              "  pm.expect(j.usage.output_tokens, text).to.equal(16384);",
+              "  pm.expect(j.usage.total_tokens, text).to.equal(16384);",
+              "  pm.expect(j.expires_at, text).to.equal(j.created + 86400);",
+              "  delete j.extra_fields;",
+              "  pm.collectionVariables.set('msAnswer', JSON.stringify(j));",
+              "});",
+              "pm.sendRequest({ url: pm.variables.get('videoSettlementFixtureUrl') + '/__wire', method: 'GET' }, function (err, res) {",
+              "  pm.test('modelark seedream: byteplus sent Ark\\'s body, with the reference image in image', function () {",
+              "    pm.expect(err, String(err)).to.equal(null);",
+              "    var calls = res.json().data[0].calls.filter(function (c) { return c.path === '/pp/byteplus/api/v3/images/generations'; });",
+              "    pm.expect(calls, res.text()).to.have.length(1);",
+              "    var sent = JSON.parse(calls[0].body);",
+              "    pm.expect(sent.image, calls[0].body).to.eql(['https://cdn.example/reference.png']);",
+              "    pm.expect(sent.background, calls[0].body).to.equal('transparent');",
+              "    pm.expect(sent.output_format, calls[0].body).to.equal('png');",
+              "    pm.collectionVariables.set('msArkBody', calls[0].body);",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "684.2 modelark/dola-seedream-5-5-261028 POST /v1/images/generations: the same Ark body and the same answer as byteplus (modelark seedream)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"model\": \"modelark/dola-seedream-5-5-261028\", \"prompt\": \"a lighthouse at dusk\", \"size\": \"2048x2048\", \"output_format\": \"png\", \"background\": \"transparent\", \"input_images\": [\"https://cdn.example/reference.png\"]}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}",
+              "var text = pm.response.text();",
+              "pm.test('modelark seedream: modelark answers 200 with byteplus\\'s answer', function () {",
+              "  pm.expect(pm.response.code, text).to.equal(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields.provider, text).to.equal('modelark');",
+              "  delete j.extra_fields;",
+              "  pm.expect(JSON.stringify(j)).to.equal(pm.collectionVariables.get('msAnswer'));",
+              "});",
+              "pm.sendRequest({ url: pm.variables.get('videoSettlementFixtureUrl') + '/__wire', method: 'GET' }, function (err, res) {",
+              "  pm.test('modelark seedream: modelark sent Ark the body byteplus sent', function () {",
+              "    pm.expect(err, String(err)).to.equal(null);",
+              "    var calls = res.json().data[0].calls.filter(function (c) { return c.path === '/pp/ovr/modelark/images/generations'; });",
+              "    pm.expect(calls, res.text()).to.have.length(1);",
+              "    pm.expect(calls[0].body).to.equal(pm.collectionVariables.get('msArkBody'));",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "684.3 modelark/dola-seedream-5-5-261028 POST /v1/images/edits multipart: served through Ark's endpoint with the source image as a reference image, answered with Ark's usage (modelark seedream)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "model",
+              "value": "modelark/dola-seedream-5-5-261028",
+              "type": "text"
+            },
+            {
+              "key": "prompt",
+              "value": "make it night",
+              "type": "text"
+            },
+            {
+              "key": "image",
+              "src": "tests/e2e/api/fixtures/sample.png",
+              "type": "file"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/edits",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "edits"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}",
+              "var text = pm.response.text();",
+              "pm.test('modelark seedream: the edit answers 200 with Ark\\'s image and usage', function () {",
+              "  pm.expect(pm.response.code, text).to.equal(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.data, text).to.have.length(1);",
+              "  pm.expect(j.usage.output_images, text).to.equal(1);",
+              "  pm.expect(j.usage.output_tokens, text).to.equal(16384);",
+              "  pm.expect(j.expires_at, text).to.equal(j.created + 86400);",
+              "});",
+              "pm.sendRequest({ url: pm.variables.get('videoSettlementFixtureUrl') + '/__wire', method: 'GET' }, function (err, res) {",
+              "  pm.test('modelark seedream: the edit reached Ark\\'s endpoint with the source image as a data URL in image', function () {",
+              "    pm.expect(err, String(err)).to.equal(null);",
+              "    var calls = res.json().data[0].calls.filter(function (c) { return c.path === '/pp/ovr/modelark/images/generations'; });",
+              "    pm.expect(calls, res.text()).to.have.length(2);",
+              "    var sent = JSON.parse(calls[1].body);",
+              "    pm.expect(sent.model, calls[1].body).to.equal('dola-seedream-5-5-261028');",
+              "    pm.expect(sent.prompt, calls[1].body).to.equal('make it night');",
+              "    pm.expect(sent.image, calls[1].body).to.have.length(1);",
+              "    pm.expect(sent.image[0], calls[1].body).to.match(/^data:image\\/png;base64,/);",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "684.4 modelark/dola-seedream-5-5-261028 POST /v1/images/generations under a dollar budget is admitted, priced by the fork row, not refused as unpriced (modelark seedream)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-vk",
+            "value": "{{msBudgetVk}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"model\": \"modelark/dola-seedream-5-5-261028\", \"prompt\": \"a lighthouse at dusk\", \"size\": \"2048x2048\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}",
+              "// A run-scoped key over the fixture's modelark, funded by a $100 dollar budget.",
+              "var BASE = pm.variables.get('baseUrl');",
+              "var name = 'harness-modelark-seedream-' + Date.now() + '-' + Math.floor(Math.random() * 1e9);",
+              "pm.collectionVariables.set('msBudgetVk', 'missing');",
+              "var body = {",
+              "  name: name,",
+              "  provider_configs: [{ provider: 'modelark', allowed_models: ['*'], key_ids: ['*'], weight: 1 }],",
+              "  budgets: [{ max_limit: 100, reset_duration: '1h' }]",
+              "};",
+              "pm.sendRequest({ url: BASE + '/api/governance/virtual-keys', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, function (err, res) {",
+              "  pm.test('modelark seedream setup: created the budget key', function () {",
+              "    pm.expect(err, String(err)).to.equal(null);",
+              "    pm.expect(res.code, res.text()).to.eql(200);",
+              "  });",
+              "  var vk = res.json().virtual_key;",
+              "  pm.collectionVariables.set('msBudgetVk', (vk.value && typeof vk.value === 'object') ? vk.value.value : vk.value);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}",
+              "pm.test('modelark seedream: a Seedream 5.5 generation under a dollar budget is admitted and reaches Ark', function () {",
+              "  pm.expect(pm.response.code, pm.response.text()).to.equal(200);",
+              "  pm.expect(pm.response.json().data, pm.response.text()).to.have.length(1);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "684.5 [EXPECT-403] modelark/seedream-fixture-unpriced POST /v1/images/generations under the same dollar budget is refused model_unpriced, so the gate is on (modelark seedream)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-bf-vk",
+            "value": "{{msBudgetVk}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"model\": \"modelark/seedream-fixture-unpriced\", \"prompt\": \"a lighthouse at dusk\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}",
+              "pm.test('modelark seedream: a Seedream id no row prices is refused 403 policy_model_blocked (model_unpriced)', function () {",
+              "  pm.expect(pm.response.code, pm.response.text()).to.equal(403);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields && j.extra_fields.error_type, pm.response.text()).to.equal('policy_model_blocked');",
+              "  pm.expect(j.type, pm.response.text()).to.equal('model_unpriced');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
