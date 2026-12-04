@@ -43,6 +43,7 @@ var (
 
 const (
 	byteplusPricing   = "ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing.md, read 2026-11-30"
+	modelarkPricing   = "ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing.md, read 2026-12-04"
 	geminiPricing     = "aistudio.google.com/docs/pricing, read 2026-11-30 (research TXE-9104 §4.2)"
 	openaiPricing     = "developers.openai.com/api/docs/pricing, read 2026-11-30 (research TXE-9104 §4.1)"
 	vertexPricing     = "cloud.google.com/vertex-ai/generative-ai/pricing (model-garden/pricing, Veo), read 2026-11-30 (research TXE-9104 §4.2); video with audio"
@@ -85,6 +86,21 @@ var fliqModels = []fliqModel{
 	{schemas.BytePlus, "dreamina-seedance-2-0-260128", video, map[string]float64{"output_cost_per_video_token": 7e-06}, byteplusPricing},
 	{schemas.BytePlus, "dreamina-seedance-2-0-fast-260128", video, map[string]float64{"output_cost_per_video_token": 5.6e-06}, byteplusPricing},
 	{schemas.BytePlus, "dreamina-seedance-2-0-mini-260615", video, map[string]float64{"output_cost_per_video_token": 3.5e-06}, byteplusPricing},
+	// fliq's official-API fallback (TXE-10000): the same Seedance and Seedream models under their
+	// official ids on the modelark provider, priced from byteplus's rows.
+	{schemas.ModelArk, "dreamina-seedance-2-5-260628", video, map[string]float64{"output_cost_per_video_token": 1.07e-05}, modelarkPricing},
+	{schemas.ModelArk, "dreamina-seedance-2-5-flash-261115", video, map[string]float64{"output_cost_per_video_token": 7e-06}, modelarkPricing},
+	{schemas.ModelArk, "dreamina-seedance-2-0-260128", video, map[string]float64{"output_cost_per_video_token": 7e-06}, modelarkPricing},
+	{schemas.ModelArk, "dreamina-seedance-2-0-fast-260128", video, map[string]float64{"output_cost_per_video_token": 5.6e-06}, modelarkPricing},
+	{schemas.ModelArk, "dreamina-seedance-2-0-mini-260615", video, map[string]float64{"output_cost_per_video_token": 3.5e-06}, modelarkPricing},
+	{schemas.ModelArk, "dola-seedream-5-5-261028", imageEdits, map[string]float64{
+		"output_cost_per_image_1K": 0.02, "output_cost_per_image_2K": 0.035, "output_cost_per_image_4K": 0.079, "input_cost_per_image": 0.008,
+	}, modelarkPricing},
+	{schemas.ModelArk, "dola-seedream-5-0-pro-260628", imageEdits, map[string]float64{
+		"output_cost_per_image_1K": 0.045, "output_cost_per_image_2K": 0.09, "input_cost_per_image": 0.003, "free_input_images": 1,
+	}, modelarkPricing},
+	{schemas.ModelArk, "dola-seedream-5-0-flash-260915", imageEdits, map[string]float64{"output_cost_per_image": 0.018}, modelarkPricing},
+	{schemas.ModelArk, "seedream-5-0-lite-260128", imageEdits, map[string]float64{"output_cost_per_image": 0.035}, modelarkPricing},
 	{"jimeng", "jimeng-image-5.5", imageGen, map[string]float64{
 		"output_cost_per_image_1K": 0.02, "output_cost_per_image_2K": 0.035, "output_cost_per_image_4K": 0.079, "input_cost_per_image": 0.008,
 	}, byteplusPricing},
@@ -174,6 +190,18 @@ func fliqAnswer(m fliqModel, requestType schemas.RequestType) *schemas.BifrostRe
 			ImageGenerationResponseParameters: &schemas.ImageGenerationResponseParameters{Size: "2048x2048"},
 			ExtraFields:                       extra,
 		}}
+	case m.provider == schemas.ModelArk:
+		// Ark's Seedream answer through byteplus's converter (core/providers/byteplus
+		// ToBifrostImageUsage): one image at 2K from one reference image, with Ark's usage.
+		return &schemas.BifrostResponse{ImageGenerationResponse: &schemas.BifrostImageGenerationResponse{
+			Data:                              []schemas.ImageData{{URL: "https://example.invalid/1.png"}},
+			ImageGenerationResponseParameters: &schemas.ImageGenerationResponseParameters{Size: "2048x2048"},
+			Usage: &schemas.ImageUsage{
+				OutputTokens: 16384, TotalTokens: 16384, OutputImages: schemas.Ptr(1), NumInputImages: 1,
+				OutputTokensDetails: &schemas.ImageTokenDetails{NImages: 1, ImageTokens: 16384},
+			},
+			ExtraFields: extra,
+		}}
 	default:
 		return &schemas.BifrostResponse{ImageGenerationResponse: &schemas.BifrostImageGenerationResponse{
 			Data:        []schemas.ImageData{{URL: "https://example.invalid/1.png"}},
@@ -184,7 +212,8 @@ func fliqAnswer(m fliqModel, requestType schemas.RequestType) *schemas.BifrostRe
 }
 
 // fliqStore is a store loaded the way the gateway loads the datasheet: the committed upstream
-// rows through datasheetRows, which adds the fork's rows.
+// rows with the fork's corrections to them (applyUpstreamRateCorrections), through datasheetRows,
+// which adds the fork's rows.
 func fliqStore(t *testing.T) (*Store, upstreamFliqRowsSnapshot) {
 	t.Helper()
 	if source := os.Getenv("UPSTREAM_DATASHEET_FILE"); source != "" {
@@ -200,6 +229,7 @@ func fliqStore(t *testing.T) (*Store, upstreamFliqRowsSnapshot) {
 		require.NoError(t, json.Unmarshal(row, &entry), key)
 		entries[key] = entry
 	}
+	applyUpstreamRateCorrections(entries)
 	s := testStoreWithPricing(nil)
 	rows, _ := datasheetRows(entries)
 	s.applyPricingRows(rows)
@@ -242,15 +272,24 @@ func TestEveryFliqModelResolvesAPrice(t *testing.T) {
 }
 
 // TestEveryForkRowIsAFliqModel keeps forkRows to the rows TXE-9111's acceptance proves: each one
-// is a model in fliqModels, with its evidence written.
+// is a model in fliqModels, on the provider it is filed under or one priced from that provider's
+// rows (modelark from byteplus's), with its evidence written.
 func TestEveryForkRowIsAFliqModel(t *testing.T) {
 	for _, f := range forkRows {
 		row := f.row()
 		assert.NotEmpty(t, strings.TrimSpace(f.evidence), "%s/%s has no evidence", row.Provider, row.Model)
 		assert.True(t, slices.ContainsFunc(fliqModels, func(m fliqModel) bool {
-			return string(m.provider) == row.Provider && m.model == row.Model
+			return datasheetProviderOf(m.provider) == row.Provider && m.model == row.Model
 		}), "%s/%s is not in fliqModels", row.Provider, row.Model)
 	}
+}
+
+// datasheetProviderOf is the provider the datasheet files provider's rows under.
+func datasheetProviderOf(provider schemas.ModelProvider) string {
+	if name, ok := datasheetProviderNames[provider]; ok {
+		return name
+	}
+	return string(provider)
 }
 
 // TestForkRowsAreMissingUpstream takes a fork row out once upstream publishes the same model,
@@ -316,7 +355,6 @@ func TestProxyNameRowsPriceButAreNotListed(t *testing.T) {
 			assert.Contains(t, baseModels, row.BaseModel, "%s/%s's base model is not listed", row.Provider, row.Model)
 		}
 	}
-	assert.NotContains(t, baseModels, "dola-seedream-5-5", "only the proxy-name rows name it in this snapshot")
 	assert.Contains(t, s.DatasheetModelsForProvider(schemas.BytePlus), "dreamina-seedance-2-5-260628", "upstream's rows are still listed")
 }
 
@@ -328,7 +366,7 @@ func writeUpstreamFliqRowsSnapshot(t *testing.T, source string) {
 	require.NoError(t, json.Unmarshal(raw, &datasheet))
 	wanted := map[string]bool{}
 	for _, m := range fliqModels {
-		wanted[string(m.provider)+"|"+m.model] = true
+		wanted[datasheetProviderOf(m.provider)+"|"+m.model] = true
 	}
 	forkModels := map[string]bool{}
 	for _, f := range forkRows {

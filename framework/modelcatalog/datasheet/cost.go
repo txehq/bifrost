@@ -2230,9 +2230,12 @@ func computeImageOutputCost(pricing *configstoreTables.TableModelPricing, imageU
 		outputImageTokens = imageUsage.OutputTokens
 	}
 
-	if outputTextTokens > 0 || outputImageTokens > 0 {
-		return float64(outputTextTokens)*tieredOutputRate(pricing, totalTokens, tier) +
-			float64(outputImageTokens)*tieredImageOutputRate(pricing, totalTokens, tier)
+	// Reported tokens are priced only on a row with a token rate for them. A row priced per image
+	// or per pixel prices the image below even when the vendor also reports tokens (fork,
+	// TXE-10000: Ark's Seedream answer reports output_tokens, and was priced $0 on its per-image row).
+	textRate, imageRate := tieredOutputRate(pricing, totalTokens, tier), tieredImageOutputRate(pricing, totalTokens, tier)
+	if (outputTextTokens > 0 || outputImageTokens > 0) && (textRate > 0 || imageRate > 0) {
+		return float64(outputTextTokens)*textRate + float64(outputImageTokens)*imageRate
 	}
 
 	// The vendor blocked every image (a 200 with content_filter and no data, TXE-6526): nothing

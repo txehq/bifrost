@@ -193,11 +193,12 @@ export const GROUPS = [
 		// logged cost the rows read back, with provider job accounting on
 		// (provider-error-fixture.config.json turns it off) and request logging on, since the rows wait for the
 		// video sweeper to settle a job and read its cost row back. Folder 665 (TXE-9111) behind gemini and byteplus:
-		// a video create under a dollar budget is admitted only where job accounting is on.
+		// a video create under a dollar budget is admitted only where job accounting is on. Folder 684 (TXE-10000) behind
+		// byteplus and modelark: the same Seedream image on both, and modelark's priced under a dollar budget.
 		id: "video-settlement",
 		...providerError,
 		variables: ["videoSettlementFixture", "videoSettlementFixtureUrl"],
-		files: ["520-a-replicate-video-longer-than-the-seconds-asked-for-is-cha.json", "582-a-rendered-video-whose-length-cannot-be-measured-is-charged.json", "616-volcengine-and-modelark-video-jobs-settle-at-the-video-token.json", "617-a-batch-past-the-response-limit-is-settled-page-by-page-and-billed-in-full.json", "631-a-veo-job-on-a-custom-provider-keeps-veo-s-default-seconds.json", "632-a-batch-create-past-its-provider-s-line-limit-is-refused.json", "647-a-request-on-a-custom-provider-or-a-datasheet-provider-name-is-logged-with-its-cost.json", "654-a-custom-provider-on-the-moonshot-base-prices-a-cache-write-a.json", "660-azure-and-openrouter-price-a-gpt-cache-write-at-the-requeste.json", "665-fliq-s-google-and-byteplus-video-models-are-priced-under-a-dollar-budget.json"],
+		files: ["520-a-replicate-video-longer-than-the-seconds-asked-for-is-cha.json", "582-a-rendered-video-whose-length-cannot-be-measured-is-charged.json", "616-volcengine-and-modelark-video-jobs-settle-at-the-video-token.json", "617-a-batch-past-the-response-limit-is-settled-page-by-page-and-billed-in-full.json", "631-a-veo-job-on-a-custom-provider-keeps-veo-s-default-seconds.json", "632-a-batch-create-past-its-provider-s-line-limit-is-refused.json", "647-a-request-on-a-custom-provider-or-a-datasheet-provider-name-is-logged-with-its-cost.json", "654-a-custom-provider-on-the-moonshot-base-prices-a-cache-write-a.json", "660-azure-and-openrouter-price-a-gpt-cache-write-at-the-requeste.json", "665-fliq-s-google-and-byteplus-video-models-are-priced-under-a-dollar-budget.json", "684-modelark-seedream-images-answer-as-byteplus-and-are-priced.json"],
 		config: "tests/e2e/api/provider_config/video-settlement.config.json",
 		vars: (p) => ({ videoSettlementFixture: "1", videoSettlementFixtureUrl: `http://127.0.0.1:${p.main}`, setupToken: SETUP_TOKEN }),
 	},

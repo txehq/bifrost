@@ -1,7 +1,38 @@
 {
   "source": "https://getbifrost.ai/datasheet",
-  "fetched": "2026-11-30",
+  "fetched": "2026-12-04",
   "rows": {
+    "byteplus/dola-seedream-5-0-flash-260915": {
+      "base_model": "dola-seedream-5-0-flash",
+      "provider": "byteplus",
+      "mode": "image_generation",
+      "output_cost_per_image": 0.018,
+      "supported_modalities": [
+        "text",
+        "image"
+      ],
+      "supported_output_modalities": [
+        "image"
+      ],
+      "supports_image_input": true,
+      "source": "https://ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing.md"
+    },
+    "byteplus/dola-seedream-5-0-pro-260628": {
+      "base_model": "dola-seedream-5-0-pro",
+      "provider": "byteplus",
+      "mode": "image_generation",
+      "output_cost_per_image": 0.045,
+      "input_cost_per_image": 0.003,
+      "supported_modalities": [
+        "text",
+        "image"
+      ],
+      "supported_output_modalities": [
+        "image"
+      ],
+      "supports_image_input": true,
+      "source": "https://ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing.md"
+    },
     "byteplus/dreamina-seedance-2-0-260128": {
       "base_model": "dreamina-seedance-2-0",
       "provider": "byteplus",
@@ -68,6 +99,21 @@
       ],
       "supports_image_input": true,
       "supports_video_input": true,
+      "source": "https://ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing.md"
+    },
+    "byteplus/seedream-5-0-lite-260128": {
+      "base_model": "seedream-5-0-lite",
+      "provider": "byteplus",
+      "mode": "image_generation",
+      "output_cost_per_image": 0.035,
+      "supported_modalities": [
+        "text",
+        "image"
+      ],
+      "supported_output_modalities": [
+        "image"
+      ],
+      "supports_image_input": true,
       "source": "https://ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing.md"
     },
     "gemini/gemini-3-pro-image": {
@@ -526,6 +572,30 @@
       ],
       "provider": "vertex_ai",
       "base_model": "veo-3.1-lite-generate"
+    },
+    "volcengine/dola-seedream-5-5-261028": {
+      "mode": "image_generation",
+      "source": "https://docs.byteplus.com/en/docs/ModelArk/1544106",
+      "supported_modalities": [
+        "text",
+        "image"
+      ],
+      "supported_output_modalities": [
+        "image"
+      ],
+      "supported_endpoints": [
+        "/v1/images/generations",
+        "/v1/images/edits"
+      ],
+      "output_cost_per_image": 0.035,
+      "output_cost_per_image_1K": 0.02,
+      "output_cost_per_image_2K": 0.035,
+      "input_cost_per_image": 0.008,
+      "metadata": {
+        "comment": "BytePlus ModelArk list price in USD (price page last updated 2026-11-24, fetched 2026-11-25): $0.008 per input image and $0.020 per output image at P \u003c= 1536^2 x 1.05^2 (2,601,123.84) pixels, $0.035 above. Base field is the 2K tier. Layer decomposition outputs bill at the same per-image rate."
+      },
+      "provider": "volcengine",
+      "base_model": "dola-seedream-5-5"
     }
   }
 }

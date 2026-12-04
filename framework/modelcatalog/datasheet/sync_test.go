@@ -452,7 +452,7 @@ var dbuUSDDisagreements = map[string]string{
 // correction's value while upstreamRateCorrections applies to it, otherwise usd.
 func correctedUSD(row, usdKey string, usd float64) float64 {
 	for _, c := range upstreamRateCorrections {
-		if c.row == row && c.key == usdKey && c.upstream == usd {
+		if c.row == row && c.key == usdKey && c.upstream != nil && *c.upstream == usd {
 			return c.corrected
 		}
 	}
@@ -540,16 +540,40 @@ func dbuAgrees(dbu, usd float64) bool {
 }
 
 // TestUpstreamRateCorrectionsStillMatchUpstream is the check that takes a correction out once
-// upstream fixes its row (TXE-7688). It reads the same committed snapshot as
-// TestEveryDBURateHasItsUSDRate and fails when a correction's row is gone or no longer publishes
-// the value the correction replaces: the correction then does nothing at runtime, so it must be
-// removed. It also fails when a correction's key does not name the field it rewrites, when it has
-// no evidence, or, for a Databricks row with a DBU rate, when the corrected value disagrees with it.
+// upstream fixes its row (TXE-7688). It reads the committed snapshots of the rows corrections
+// name: TestEveryDBURateHasItsUSDRate's, and TestEveryFliqModelResolvesAPrice's (TXE-10000). It
+// fails when a correction's row is gone, no longer publishes the value the correction replaces, or
+// now publishes the rate a correction adds: the correction then does nothing at runtime, so it must
+// be removed. It also fails when a correction's key does not name the field it rewrites, when it
+// has no evidence, or, for a Databricks row with a DBU rate, when the corrected value disagrees
+// with it.
 func TestUpstreamRateCorrectionsStillMatchUpstream(t *testing.T) {
 	raw, err := os.ReadFile(upstreamDBURowsSnapshotPath)
 	require.NoError(t, err)
 	var snapshot upstreamDBURowsSnapshot
 	require.NoError(t, json.Unmarshal(raw, &snapshot))
+	fetched := map[string]string{}
+	for row := range snapshot.Rows {
+		fetched[row] = snapshot.Fetched
+	}
+	_, fliq := fliqStore(t)
+	publishedEntries := map[string]Entry{}
+	for key, rawRow := range fliq.Rows {
+		var entry Entry
+		require.NoError(t, json.Unmarshal(rawRow, &entry), key)
+		publishedEntries[key] = entry
+		var fields map[string]any
+		require.NoError(t, json.Unmarshal(rawRow, &fields), key)
+		rates := map[string]*float64{}
+		for name, value := range fields {
+			if number, ok := value.(float64); ok {
+				rates[name] = &number
+			}
+		}
+		require.NotContains(t, snapshot.Rows, key, "%s is in both snapshots", key)
+		snapshot.Rows[key] = rates
+		fetched[key] = fliq.Fetched
+	}
 	usdToDBU := map[string]string{}
 	for dbuKey, usdKey := range dbuToUSD {
 		usdToDBU[usdKey] = dbuKey
@@ -568,7 +592,7 @@ func TestUpstreamRateCorrectionsStillMatchUpstream(t *testing.T) {
 
 		// The key must be the JSON name of the field the correction rewrites.
 		var entry Entry
-		value := c.upstream
+		value := c.corrected
 		*c.field(&entry) = &value
 		encoded, err := json.Marshal(entry)
 		require.NoError(t, err)
@@ -580,15 +604,23 @@ func TestUpstreamRateCorrectionsStillMatchUpstream(t *testing.T) {
 
 		row, published := snapshot.Rows[c.row]
 		if !published {
-			t.Errorf("%s: upstream no longer publishes %s (snapshot fetched %s): remove the correction", id, c.row, snapshot.Fetched)
+			t.Errorf("%s: upstream no longer publishes %s (snapshots fetched %s and %s): remove the correction", id, c.row, snapshot.Fetched, fliq.Fetched)
 			continue
 		}
-		got, has := row[c.key]
+		got := row[c.key]
+		if c.upstream == nil && c.upstreamRow == nil {
+			t.Errorf("%s: a correction that adds a rate names the upstream row it is for (upstreamRow)", id)
+		}
+		if c.upstreamRow != nil && !c.upstreamRow(publishedEntries[c.row]) {
+			t.Errorf("%s: upstream's row (snapshot fetched %s) is no longer the one upstreamRow recognises, so the rate is not added: remove the correction, and check the row against its evidence", id, fetched[c.row])
+		}
 		switch {
-		case !has || got == nil:
-			t.Errorf("%s: upstream no longer publishes %s on the row (snapshot fetched %s): remove the correction", id, c.key, snapshot.Fetched)
-		case *got != c.upstream:
-			t.Errorf("%s: upstream now publishes %g, not the %g this corrects (snapshot fetched %s), so the correction no longer applies: remove it, and check %g against its evidence", id, *got, c.upstream, snapshot.Fetched, *got)
+		case c.upstream == nil && got != nil:
+			t.Errorf("%s: upstream now publishes %g, the rate this adds (snapshot fetched %s): remove the correction, and check %g against its evidence", id, *got, fetched[c.row], *got)
+		case c.upstream != nil && got == nil:
+			t.Errorf("%s: upstream no longer publishes %s on the row (snapshot fetched %s): remove the correction", id, c.key, fetched[c.row])
+		case c.upstream != nil && *got != *c.upstream:
+			t.Errorf("%s: upstream now publishes %g, not the %g this corrects (snapshot fetched %s), so the correction no longer applies: remove it, and check %g against its evidence", id, *got, *c.upstream, fetched[c.row], *got)
 		}
 		if dbu := row[usdToDBU[c.key]]; dbu != nil && !dbuAgrees(*dbu, c.corrected) {
 			t.Errorf("%s: the corrected %g disagrees with the row's %s of %g DBU (%g USD at $%g/DBU)", id, c.corrected, usdToDBU[c.key], *dbu, *dbu*usdPerDBU, usdPerDBU)
@@ -652,6 +684,52 @@ func TestUpstreamRateCorrectionsApplyOnlyToTheValueTheyCorrect(t *testing.T) {
 		input, output, _ := rate(t, store, "databricks-gemini-3-pro", schemas.Databricks)
 		require.Equal(t, 2.5e-06, input)
 		require.Equal(t, 1.3e-05, output)
+	})
+
+	// TXE-10000: a correction that adds a rate fills it while the row is upstream's and leaves it
+	// out, and leaves a rate the row publishes, or a row of another origin, as it is.
+	seedream50Pro := func(fields map[string]any) map[string]any {
+		row := map[string]any{"provider": "byteplus", "mode": "image_generation", "input_cost_per_image": 0.003}
+		for key, value := range fields {
+			row[key] = value
+		}
+		return map[string]any{"byteplus/dola-seedream-5-0-pro-260628": row}
+	}
+	imageRow := func(t *testing.T, store *Store) *tables.TableModelPricing {
+		t.Helper()
+		row := store.Get("dola-seedream-5-0-pro-260628", schemas.BytePlus, schemas.ImageGenerationRequest)
+		require.NotNil(t, row)
+		return row
+	}
+	t.Run("a rate the row leaves out is added", func(t *testing.T) {
+		row := imageRow(t, load(t, seedream50Pro(map[string]any{"output_cost_per_image": 0.045})))
+		require.NotNil(t, row.OutputCostPerImage2K)
+		require.NotNil(t, row.FreeInputImages)
+		require.Equal(t, 0.09, *row.OutputCostPerImage2K)
+		require.Equal(t, 1.0, *row.FreeInputImages)
+		require.Equal(t, 0.09, *row.OutputCostPerImage)
+		require.Equal(t, 0.003, *row.InputCostPerImage, "a rate no correction names is untouched")
+	})
+	t.Run("a rate the row publishes is kept", func(t *testing.T) {
+		row := imageRow(t, load(t, seedream50Pro(map[string]any{"output_cost_per_image": 0.05, "output_cost_per_image_2K": 0.1, "free_input_images": 2})))
+		require.Equal(t, 0.1, *row.OutputCostPerImage2K)
+		require.Equal(t, 2.0, *row.FreeInputImages)
+		require.Equal(t, 0.05, *row.OutputCostPerImage)
+	})
+	t.Run("a file datasheet's own flat schedule gains no tier", func(t *testing.T) {
+		row := imageRow(t, load(t, seedream50Pro(map[string]any{"output_cost_per_image": 0.06})))
+		require.Nil(t, row.OutputCostPerImage1K)
+		require.Nil(t, row.OutputCostPerImage2K)
+		require.Nil(t, row.FreeInputImages)
+		require.Equal(t, 0.06, *row.OutputCostPerImage)
+	})
+	t.Run("a file datasheet's row with upstream's flat price but its own input price keeps both", func(t *testing.T) {
+		row := imageRow(t, load(t, map[string]any{"byteplus/dola-seedream-5-0-pro-260628": map[string]any{
+			"provider": "byteplus", "mode": "image_generation", "output_cost_per_image": 0.045, "input_cost_per_image": 0.004,
+		}}))
+		require.Equal(t, 0.045, *row.OutputCostPerImage)
+		require.Equal(t, 0.004, *row.InputCostPerImage)
+		require.Nil(t, row.OutputCostPerImage2K)
 	})
 }
 

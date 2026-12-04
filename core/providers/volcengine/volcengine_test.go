@@ -406,6 +406,36 @@ func TestArkVideoDraftTaskIDIsSentBare(t *testing.T) {
 	}
 }
 
+// BenchmarkModelArkImageRequestPath measures a ModelArk Seedream generation end to end through the
+// provider against a loopback Ark server (TXE-10000): request conversion, the HTTP call and the
+// response conversion. The same benchmark runs on main, where the call went through OpenAI's image
+// handler, for the before figures in the PR.
+func BenchmarkModelArkImageRequestPath(b *testing.B) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"model":"dola-seedream-5-5-261028","created":1764835200,"data":[{"url":"https://x.invalid/1.png","size":"2048x2048"}],"usage":{"generated_images":1,"output_tokens":16384,"total_tokens":16384}}`))
+	}))
+	b.Cleanup(srv.Close)
+	p, err := volcengine.NewModelArkProvider(&schemas.ProviderConfig{NetworkConfig: schemas.NetworkConfig{BaseURL: srv.URL + "/api/v3", AllowPrivateNetwork: true}}, bifrost.NewDefaultLogger(schemas.LogLevelError))
+	if err != nil {
+		b.Fatal(err)
+	}
+	key := schemas.Key{Value: *schemas.NewSecretVar("k")}
+	req := &schemas.BifrostImageGenerationRequest{
+		Provider: schemas.ModelArk,
+		Model:    "dola-seedream-5-5-261028",
+		Input:    &schemas.ImageGenerationInput{Prompt: "a lighthouse at dusk"},
+		Params:   &schemas.ImageGenerationParameters{Size: schemas.Ptr("2048x2048"), OutputFormat: schemas.Ptr("png")},
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, bifrostErr := p.ImageGeneration(schemas.NewBifrostContext(context.Background(), schemas.NoDeadline), key, req); bifrostErr != nil {
+			b.Fatal(bifrostErr.Error)
+		}
+	}
+}
+
 // BenchmarkVolcengineVideoRequestPath measures a VolcEngine video create and query end to end
 // through the provider against a loopback Ark server (TXE-7493): request conversion, the HTTP
 // call and the response conversion. The same benchmark runs on main, where the calls went

@@ -18,10 +18,13 @@ ModelArk uses the BytePlus-hosted international ARK endpoint and shares the same
 | Responses API | ✅ | ✅ | Fallback to Chat Completions |
 | Embeddings | ✅ | ❌ | `/embeddings` |
 | Image Generation | ✅ | ❌ | `/images/generations` |
+| Image Edit | ✅ | ❌ | `/images/generations` |
 | Video Generation | ✅ | ❌ | `/contents/generations/tasks` |
 | Video Retrieve / Download / Delete / List / Cancel | ✅ | ❌ | `/contents/generations/tasks` |
 | File Upload / List / Retrieve / Delete / Content | ✅ | ❌ | `/files` |
-| Image Edit / Image Variation / Batch | ❌ | ❌ | - |
+| Image Variation / Batch | ❌ | ❌ | - |
+
+Images use Ark's Seedream API exactly as the BytePlus provider does: generation and edit send Ark's own body (reference images in `image`, `background`, `output_format`, and Seedream's extra params such as `watermark`), `n` from 2 to 15 asks for a group of up to `n` images, an image Ark refuses is counted in `content_filter`, and usage carries Ark's `generated_images` and tokens. Image URLs expire after 24 hours; a response with a URL carries `expires_at`.
 
 Video uses Ark's Seedance task API exactly as the BytePlus provider does: a create sends Ark's own body (`content[]`, `duration`, `ratio`, `resolution`), a task reports `completed` with a `WxH` size, seconds and usage, a download fetches the task's `content.video_url` through the SSRF-hardened media fetcher, and cancel is accepted only while the task is queued.
 
