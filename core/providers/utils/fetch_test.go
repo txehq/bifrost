@@ -1075,6 +1075,8 @@ func TestFetchMediaStreamReturnsItsConnections(t *testing.T) {
 var vendorNamedRequestSites = map[string]string{
 	"byteplus/arkvideo.go:Generate":                    "the path is ArkVideoAPI.TasksPath, a constant each provider sets (TXE-7493), sent under the configured base URL",
 	"byteplus/arkvideo.go:List":                        "the path is ArkVideoAPI.TasksPath, a constant each provider sets (TXE-7493), sent under the configured base URL",
+	"byteplus/arkimage.go:Generate":                    "the path is ArkImageAPI.ImagesPath, a constant each provider sets (TXE-10000), sent under the configured base URL",
+	"byteplus/arkimage.go:Edit":                        "the path is ArkImageAPI.ImagesPath, a constant each provider sets (TXE-10000), sent under the configured base URL",
 	"azure/azure.go:BatchResults":                      "the blob URL is fetched by downloadBlobURL, which refuses any host but https://*.blob.core.windows.net or *.dfs.core.windows.net before sending",
 	"githubcopilot/token.go:exchangeInstallationToken": "the address is a field of the provider's own endpoint config, built from the configured GitHub API base",
 	"githubcopilot/token.go:exchangeCopilotToken":      "the address is a field of the provider's own endpoint config, built from the configured GitHub API base",
