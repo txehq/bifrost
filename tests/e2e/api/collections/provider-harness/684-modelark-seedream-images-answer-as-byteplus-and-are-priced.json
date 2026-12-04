@@ -1,6 +1,6 @@
 {
   "name": "684. modelark Seedream images answer as byteplus, and are priced under a dollar budget (modelark seedream)",
-  "description": "TXE-10000. Local fixture regression: run with videoSettlementFixture=1 against the gateway of tests/e2e/api/provider_config/video-settlement.config.json, with tests/e2e/api/runners/provider-error-fixture.mjs as the only upstream and its price book. The config points byteplus at /pp/byteplus (Ark's bare host) and modelark at /pp/ovr/modelark (a base URL standing for one that ends in /api/v3), where the fixture answers Ark's image endpoint with the same Seedream answer and keeps each body in /__wire. modelark's images now go through byteplus's Ark image converters (core/providers/byteplus/arkimage.go): the same generation sends Ark the same body and returns the same answer on both, and modelark serves image edit. Before, modelark sent OpenAI's body (input_images, no image), read Ark's usage as OpenAI's, carried no expires_at, and refused edit as unsupported. Under a dollar budget, Seedream 5.5 on modelark is admitted, priced by the fork row byteplus/dola-seedream-5-5-261028, and a Seedream id with no row is still refused 403 model_unpriced, so the gate is on in this run.",
+  "description": "TXE-10000. Local fixture regression: run with videoSettlementFixture=1 against the gateway of tests/e2e/api/provider_config/video-settlement.config.json, with tests/e2e/api/runners/provider-error-fixture.mjs as the only upstream and its price book. The config points byteplus at /pp/byteplus (Ark's bare host) and modelark at /pp/ovr/modelark (a base URL standing for one that ends in /api/v3), where the fixture answers Ark's image endpoint with the same Seedream answer and keeps each body in /__wire. modelark's images now go through byteplus's Ark image converters (core/providers/byteplus/arkimage.go): the same generation sends Ark the same body and returns the same answer on both, and modelark serves image edit. volcengine (at /pp/ovr/volcengine) runs the same Ark image code, and 684.6-684.7 pin its generation and edit the same way. Before, modelark sent OpenAI's body (input_images, no image), read Ark's usage as OpenAI's, carried no expires_at, and refused edit as unsupported. Under a dollar budget, Seedream 5.5 on modelark is admitted, priced by the fork row byteplus/dola-seedream-5-5-261028, and a Seedream id with no row is still refused 403 model_unpriced, so the gate is on in this run.",
   "item": [
     {
       "name": "684.1 byteplus/dola-seedream-5-5-261028 POST /v1/images/generations: Ark's body with the reference image, and Ark's image, size and usage on the answer (modelark seedream)",
@@ -387,6 +387,161 @@
               "  var j = pm.response.json();",
               "  pm.expect(j.extra_fields && j.extra_fields.error_type, pm.response.text()).to.equal('policy_model_blocked');",
               "  pm.expect(j.type, pm.response.text()).to.equal('model_unpriced');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "684.6 volcengine/dola-seedream-5-5-261028 POST /v1/images/generations: VolcEngine, on the same Ark image code, sends the body byteplus sent and returns byteplus's answer (modelark seedream)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"model\": \"volcengine/dola-seedream-5-5-261028\", \"prompt\": \"a lighthouse at dusk\", \"size\": \"2048x2048\", \"output_format\": \"png\", \"background\": \"transparent\", \"input_images\": [\"https://cdn.example/reference.png\"]}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/generations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "generations"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}",
+              "var text = pm.response.text();",
+              "pm.test('modelark seedream: volcengine answers 200 with byteplus\\'s answer', function () {",
+              "  pm.expect(pm.response.code, text).to.equal(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.extra_fields.provider, text).to.equal('volcengine');",
+              "  delete j.extra_fields;",
+              "  pm.expect(JSON.stringify(j)).to.equal(pm.collectionVariables.get('msAnswer'));",
+              "});",
+              "pm.sendRequest({ url: pm.variables.get('videoSettlementFixtureUrl') + '/__wire', method: 'GET' }, function (err, res) {",
+              "  pm.test('modelark seedream: volcengine sent Ark the body byteplus sent', function () {",
+              "    pm.expect(err, String(err)).to.equal(null);",
+              "    var calls = res.json().data[0].calls.filter(function (c) { return c.path === '/pp/ovr/volcengine/images/generations'; });",
+              "    pm.expect(calls, res.text()).to.have.length(1);",
+              "    pm.expect(calls[0].body).to.equal(pm.collectionVariables.get('msArkBody'));",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "684.7 volcengine/dola-seedream-5-5-261028 POST /v1/images/edits multipart: served through Ark's endpoint with the source image as a reference image, answered with Ark's usage (modelark seedream)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "model",
+              "value": "volcengine/dola-seedream-5-5-261028",
+              "type": "text"
+            },
+            {
+              "key": "prompt",
+              "value": "make it night",
+              "type": "text"
+            },
+            {
+              "key": "image",
+              "src": "tests/e2e/api/fixtures/sample.png",
+              "type": "file"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/images/edits",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "images",
+            "edits"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('videoSettlementFixture') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}",
+              "var text = pm.response.text();",
+              "pm.test('modelark seedream: the volcengine edit answers 200 with Ark\\'s image and usage', function () {",
+              "  pm.expect(pm.response.code, text).to.equal(200);",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.data, text).to.have.length(1);",
+              "  pm.expect(j.usage.output_images, text).to.equal(1);",
+              "  pm.expect(j.usage.output_tokens, text).to.equal(16384);",
+              "  pm.expect(j.expires_at, text).to.equal(j.created + 86400);",
+              "});",
+              "pm.sendRequest({ url: pm.variables.get('videoSettlementFixtureUrl') + '/__wire', method: 'GET' }, function (err, res) {",
+              "  pm.test('modelark seedream: the volcengine edit reached Ark\\'s endpoint with the source image as a data URL in image', function () {",
+              "    pm.expect(err, String(err)).to.equal(null);",
+              "    var calls = res.json().data[0].calls.filter(function (c) { return c.path === '/pp/ovr/volcengine/images/generations'; });",
+              "    pm.expect(calls, res.text()).to.have.length(2);",
+              "    var sent = JSON.parse(calls[1].body);",
+              "    pm.expect(sent.model, calls[1].body).to.equal('dola-seedream-5-5-261028');",
+              "    pm.expect(sent.prompt, calls[1].body).to.equal('make it night');",
+              "    pm.expect(sent.image, calls[1].body).to.have.length(1);",
+              "    pm.expect(sent.image[0], calls[1].body).to.match(/^data:image\\/png;base64,/);",
+              "  });",
               "});"
             ]
           }

@@ -608,8 +608,8 @@ func TestUpstreamRateCorrectionsStillMatchUpstream(t *testing.T) {
 			continue
 		}
 		got := row[c.key]
-		if (c.upstream == nil) != (c.upstreamRow != nil) {
-			t.Errorf("%s: a correction that adds a rate names the upstream row it is for (upstreamRow), and only such a correction does", id)
+		if c.upstream == nil && c.upstreamRow == nil {
+			t.Errorf("%s: a correction that adds a rate names the upstream row it is for (upstreamRow)", id)
 		}
 		if c.upstreamRow != nil && !c.upstreamRow(publishedEntries[c.row]) {
 			t.Errorf("%s: upstream's row (snapshot fetched %s) is no longer the one upstreamRow recognises, so the rate is not added: remove the correction, and check the row against its evidence", id, fetched[c.row])
@@ -722,6 +722,14 @@ func TestUpstreamRateCorrectionsApplyOnlyToTheValueTheyCorrect(t *testing.T) {
 		require.Nil(t, row.OutputCostPerImage2K)
 		require.Nil(t, row.FreeInputImages)
 		require.Equal(t, 0.06, *row.OutputCostPerImage)
+	})
+	t.Run("a file datasheet's row with upstream's flat price but its own input price keeps both", func(t *testing.T) {
+		row := imageRow(t, load(t, map[string]any{"byteplus/dola-seedream-5-0-pro-260628": map[string]any{
+			"provider": "byteplus", "mode": "image_generation", "output_cost_per_image": 0.045, "input_cost_per_image": 0.004,
+		}}))
+		require.Equal(t, 0.045, *row.OutputCostPerImage)
+		require.Equal(t, 0.004, *row.InputCostPerImage)
+		require.Nil(t, row.OutputCostPerImage2K)
 	})
 }
 

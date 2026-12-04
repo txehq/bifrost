@@ -242,9 +242,10 @@ type upstreamRateCorrection struct {
 	field     func(*Entry) **float64 // the Entry field the key decodes into
 	upstream  *float64               // the value upstream publishes, which this replaces; nil for a rate the row leaves out, which this adds
 	corrected float64
-	// upstreamRow, for a rate the correction adds, recognises the row upstream published by the
-	// rates it carries, read before any correction rewrites them. A row the rate is missing from
-	// that is not upstream's is left as it is.
+	// upstreamRow recognises the row upstream published by the rates it carries, read before any
+	// correction rewrites them. A correction that adds a rate always names it; one that replaces a
+	// rate names it when the value alone could be a file datasheet's own price. A row it does not
+	// recognise is left as it is.
 	upstreamRow func(Entry) bool
 	evidence    string // the source and the date it was read
 }
@@ -252,8 +253,11 @@ type upstreamRateCorrection struct {
 // appliesTo reports whether the correction rewrites rate, the value the row publishes (nil when
 // it publishes none); published is the row as the datasheet carried it, before any correction.
 func (c upstreamRateCorrection) appliesTo(published Entry, rate *float64) bool {
+	if c.upstreamRow != nil && !c.upstreamRow(published) {
+		return false
+	}
 	if c.upstream == nil {
-		return rate == nil && c.upstreamRow != nil && c.upstreamRow(published)
+		return rate == nil && c.upstreamRow != nil
 	}
 	return rate != nil && *rate == *c.upstream
 }
@@ -293,7 +297,8 @@ var upstreamRateCorrections = []upstreamRateCorrection{
 		row: "byteplus/dola-seedream-5-0-pro-260628", key: "output_cost_per_image",
 		field:    func(e *Entry) **float64 { return &e.OutputCostPerImage },
 		upstream: schemas.Ptr(0.045), corrected: 0.09,
-		evidence: seedream50ProPricing + " The row's one per-image rate, which prices an image whose size names no tier, is Seedream's default 2K size, $0.09, as the jimeng-image-5.0-pro fork row has it; upstream's $0.045 is the 1.5K-or-lower price.",
+		upstreamRow: seedream50ProUpstreamRow,
+		evidence:    seedream50ProPricing + " The row's one per-image rate, which prices an image whose size names no tier, is Seedream's default 2K size, $0.09, as the jimeng-image-5.0-pro fork row has it; upstream's $0.045 is the 1.5K-or-lower price.",
 	},
 	{
 		row: "byteplus/dola-seedream-5-0-pro-260628", key: "free_input_images",
