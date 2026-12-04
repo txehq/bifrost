@@ -172,16 +172,20 @@ func requestedImageCount(req *BifrostRequest) int {
 // responses carry no expires_at. A custom provider is not looked up: Bifrost does not know which
 // vendor is behind it.
 //
-// Sources: BytePlus ModelArk Seedream ("the link is valid for 24 hours"), MiniMax image
+// Sources: BytePlus ModelArk Seedream ("the link is valid for 24 hours"), which ModelArk serves on
+// the same host (TXE-10000), VolcEngine Ark Seedream (volcengine.com/docs/82379/1541523, read
+// 2026-12-04: the link "24 小时内失效", invalid after 24 hours), MiniMax image
 // generation (URLs expire after 24 hours), Tencent TokenHub Hy image (signed URLs valid for 12
 // hours), Alibaba Model Studio Qwen-Image and Z-Image (links "are valid for only 24 hours").
 // TestImageLinkLifetimesMatchProviderDocs fails when a provider page documents an image link
 // lifetime that has no row here.
 var ImageLinkLifetimes = map[ModelProvider]time.Duration{
-	BytePlus:  24 * time.Hour,
-	MiniMax:   24 * time.Hour,
-	Tencent:   12 * time.Hour,
-	DashScope: 24 * time.Hour,
+	BytePlus:   24 * time.Hour,
+	ModelArk:   24 * time.Hour,
+	Volcengine: 24 * time.Hour,
+	MiniMax:    24 * time.Hour,
+	Tencent:    12 * time.Hour,
+	DashScope:  24 * time.Hour,
 }
 
 // BackfillParams populates response fields from the original request that are needed

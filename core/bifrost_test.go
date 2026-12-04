@@ -12994,7 +12994,8 @@ func TestConvertersReadNoUnlistedVendorPriceName(t *testing.T) {
 	}
 	// A stale entry hides nothing but misleads the next reader. A provider that runs another
 	// directory's converter is checked against that directory: Vertex runs Gemini's for Gemini
-	// models, and VolcEngine and ModelArk run byteplus's Ark video converter (TXE-7493).
+	// models, and VolcEngine and ModelArk run byteplus's Ark video converter (TXE-7493) and its Ark
+	// image converter (TXE-10000).
 	converterDirOf := map[string]string{"vertex": "gemini", "volcengine": "byteplus", "modelark": "byteplus"}
 	for key := range mapped {
 		provider, name, _ := strings.Cut(key, "/")

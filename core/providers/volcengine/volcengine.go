@@ -887,23 +887,29 @@ func (provider *VolcengineProvider) OCR(ctx *schemas.BifrostContext, key schemas
 	return nil, providerUtils.NewUnsupportedOperationError(schemas.OCRRequest, provider.GetProviderKey())
 }
 
+// arkImage is Seedream's image API on this provider's Ark host (fork, TXE-10000). VolcEngine and
+// ModelArk serve the image API BytePlus serves, so generation and edit go through byteplus's Ark
+// converters, as video does (arkVideo): Ark's request body with the reference images and the
+// Seedream-only extra params, and Ark's answer with its per-image refusals and usage. The base
+// URL ends in /api/v3, so the path does not repeat it. Before, generation went through OpenAI's
+// image handler, which sent OpenAI's body and read Ark's usage as OpenAI's, and edit was
+// unsupported.
+func (provider *VolcengineProvider) arkImage(ctx *schemas.BifrostContext) *byteplus.ArkImageAPI {
+	return &byteplus.ArkImageAPI{
+		Client:              provider.client,
+		NetworkConfig:       provider.networkConfig,
+		ImagesPath:          volcenginePathImages,
+		SendBackRawRequest:  providerUtils.ShouldSendBackRawRequest(ctx, provider.sendBackRawRequest),
+		SendBackRawResponse: providerUtils.ShouldSendBackRawResponse(ctx, provider.sendBackRawResponse),
+	}
+}
+
+// ImageGeneration performs a Seedream image generation on the Ark host.
 func (provider *VolcengineProvider) ImageGeneration(ctx *schemas.BifrostContext, key schemas.Key, request *schemas.BifrostImageGenerationRequest) (*schemas.BifrostImageGenerationResponse, *schemas.BifrostError) {
 	if err := provider.allowed(schemas.ImageGenerationRequest); err != nil {
 		return nil, err
 	}
-	return openai.HandleOpenAIImageGenerationRequest(
-		ctx,
-		provider.client,
-		provider.networkConfig.BaseURL+providerUtils.GetPathFromContext(ctx, volcenginePathImages),
-		request,
-		key,
-		provider.networkConfig.ExtraHeaders,
-		nil,
-		provider.GetProviderKey(),
-		providerUtils.ShouldSendBackRawRequest(ctx, provider.sendBackRawRequest),
-		providerUtils.ShouldSendBackRawResponse(ctx, provider.sendBackRawResponse),
-		provider.logger,
-	)
+	return provider.arkImage(ctx).Generate(ctx, key, request)
 }
 
 // ImageGenerationStream is not supported by the Volcengine provider.
@@ -911,9 +917,12 @@ func (provider *VolcengineProvider) ImageGenerationStream(ctx *schemas.BifrostCo
 	return nil, providerUtils.NewUnsupportedOperationError(schemas.ImageGenerationStreamRequest, provider.GetProviderKey())
 }
 
-// ImageEdit is not supported by the Volcengine provider.
+// ImageEdit performs a Seedream image-to-image request on the Ark host's generation endpoint.
 func (provider *VolcengineProvider) ImageEdit(ctx *schemas.BifrostContext, key schemas.Key, request *schemas.BifrostImageEditRequest) (*schemas.BifrostImageGenerationResponse, *schemas.BifrostError) {
-	return nil, providerUtils.NewUnsupportedOperationError(schemas.ImageEditRequest, provider.GetProviderKey())
+	if err := provider.allowed(schemas.ImageEditRequest); err != nil {
+		return nil, err
+	}
+	return provider.arkImage(ctx).Edit(ctx, key, request)
 }
 
 // ImageEditStream is not supported by the Volcengine provider.

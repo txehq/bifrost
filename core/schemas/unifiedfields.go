@@ -279,6 +279,11 @@ var vendorPriceFieldNames = func() []VendorPriceFieldName {
 		// sequential_image_generation_options.max_images n (TXE-7304).
 		{BytePlus, "sequential_image_generation", "n", image},
 		{BytePlus, "sequential_image_generation_options", "n", image},
+		// VolcEngine and ModelArk serve Seedream through byteplus's Ark image converter (TXE-10000).
+		{Volcengine, "sequential_image_generation", "n", image},
+		{Volcengine, "sequential_image_generation_options", "n", image},
+		{ModelArk, "sequential_image_generation", "n", image},
+		{ModelArk, "sequential_image_generation_options", "n", image},
 		{Runway, "duration", "seconds", video},
 		{Voyage, "output_dimension", "dimensions", []RequestType{EmbeddingRequest}},
 		{XAI, "duration", "seconds", video},
