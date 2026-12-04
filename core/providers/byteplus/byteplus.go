@@ -265,76 +265,26 @@ func doArkRequestURL(ctx *schemas.BifrostContext, client *fasthttp.Client, netwo
 	return append([]byte(nil), body...), latency, nil
 }
 
+// arkImage is Seedream's image API on this provider's Ark host. Its path carries /api/v3, since
+// the base URL is the bare host.
+func (provider *BytePlusProvider) arkImage(ctx *schemas.BifrostContext) *ArkImageAPI {
+	return &ArkImageAPI{
+		Client:              provider.client,
+		NetworkConfig:       provider.networkConfig,
+		ImagesPath:          "/api/v3/images/generations",
+		SendBackRawRequest:  providerUtils.ShouldSendBackRawRequest(ctx, provider.sendBackRawRequest),
+		SendBackRawResponse: providerUtils.ShouldSendBackRawResponse(ctx, provider.sendBackRawResponse),
+	}
+}
+
 // ImageGeneration performs a Seedream image generation request to Ark's /images/generations API.
-// Extra params pass through so Seedream-only fields such as background reach the wire.
 func (provider *BytePlusProvider) ImageGeneration(ctx *schemas.BifrostContext, key schemas.Key, request *schemas.BifrostImageGenerationRequest) (*schemas.BifrostImageGenerationResponse, *schemas.BifrostError) {
-	if request.Params != nil {
-		if bifrostErr := ValidateBytePlusImageParams(request.Params, nil, len(request.Params.InputImages)); bifrostErr != nil {
-			return nil, bifrostErr
-		}
-	}
-	ctx.SetValue(schemas.BifrostContextKeyPassthroughExtraParams, true)
-	jsonData, bifrostErr := providerUtils.CheckContextAndGetRequestBody(
-		ctx,
-		request,
-		func() (providerUtils.RequestBodyWithExtraParams, error) {
-			return ToBytePlusImageGenerationRequest(request)
-		})
-	if bifrostErr != nil {
-		return nil, bifrostErr
-	}
-	return provider.doImageRequest(ctx, key, jsonData, request.Model)
+	return provider.arkImage(ctx).Generate(ctx, key, request)
 }
 
-// ImageEdit performs a Seedream image-to-image request. Seedream edits through the same
-// /images/generations endpoint, with the source images sent as reference images.
+// ImageEdit performs a Seedream image-to-image request on the same endpoint.
 func (provider *BytePlusProvider) ImageEdit(ctx *schemas.BifrostContext, key schemas.Key, request *schemas.BifrostImageEditRequest) (*schemas.BifrostImageGenerationResponse, *schemas.BifrostError) {
-	if request.Params != nil {
-		if bifrostErr := ValidateBytePlusImageParams(nil, request.Params, bytePlusEditReferenceCount(request)); bifrostErr != nil {
-			return nil, bifrostErr
-		}
-	}
-	ctx.SetValue(schemas.BifrostContextKeyPassthroughExtraParams, true)
-	jsonData, bifrostErr := providerUtils.CheckContextAndGetRequestBody(
-		ctx,
-		request,
-		func() (providerUtils.RequestBodyWithExtraParams, error) {
-			return ToBytePlusImageEditRequest(request)
-		})
-	if bifrostErr != nil {
-		return nil, bifrostErr
-	}
-	return provider.doImageRequest(ctx, key, jsonData, request.Model)
-}
-
-// doImageRequest posts a Seedream body and converts the response.
-func (provider *BytePlusProvider) doImageRequest(ctx *schemas.BifrostContext, key schemas.Key, jsonData []byte, model string) (*schemas.BifrostImageGenerationResponse, *schemas.BifrostError) {
-	sendBackRawRequest := providerUtils.ShouldSendBackRawRequest(ctx, provider.sendBackRawRequest)
-	sendBackRawResponse := providerUtils.ShouldSendBackRawResponse(ctx, provider.sendBackRawResponse)
-
-	body, latency, bifrostErr := provider.doBytePlusRequest(ctx, key, http.MethodPost, "/api/v3/images/generations", "", jsonData, sendBackRawRequest, sendBackRawResponse)
-	if bifrostErr != nil {
-		return nil, MarkBytePlusContentFilterError(bifrostErr)
-	}
-
-	var bytePlusResp BytePlusImageGenerationResponse
-	rawRequest, rawResponse, bifrostErr := providerUtils.HandleProviderResponseCtx(ctx, body, &bytePlusResp, jsonData, sendBackRawRequest, sendBackRawResponse)
-	if bifrostErr != nil {
-		return nil, providerUtils.SetErrorLatency(bifrostErr, latency)
-	}
-
-	bifrostResp, bifrostErr := ToBifrostImageGenerationResponse(&bytePlusResp, model)
-	if bifrostErr != nil {
-		return nil, providerUtils.EnrichError(ctx, bifrostErr, jsonData, body, sendBackRawRequest, sendBackRawResponse, latency)
-	}
-	bifrostResp.ExtraFields.Latency = latency.Milliseconds()
-	if sendBackRawRequest {
-		bifrostResp.ExtraFields.RawRequest = rawRequest
-	}
-	if sendBackRawResponse {
-		bifrostResp.ExtraFields.RawResponse = rawResponse
-	}
-	return bifrostResp, nil
+	return provider.arkImage(ctx).Edit(ctx, key, request)
 }
 
 // arkVideo is Seedance's task API on this provider's Ark host. Its paths carry /api/v3, since the
