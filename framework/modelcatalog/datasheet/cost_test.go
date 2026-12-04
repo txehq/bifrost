@@ -9440,6 +9440,17 @@ func BenchmarkCalculateCostImagePerImage(b *testing.B) {
 	})
 	joint := makeSizedImageResponse("openai", "gpt-image-1", "1024x1536", "high", 1)
 	flatResp := makeSizedImageResponse("openai", "flat-image", "1024x1024", "", 1)
+	// TXE-10000: an Ark Seedream answer, which reports tokens beside its image, on a per-image row.
+	arkResp := makeSizedImageResponse("openai", "flat-image", "1024x1024", "", 1)
+	arkResp.ImageGenerationResponse.Usage.OutputTokens = 16384
+	arkResp.ImageGenerationResponse.Usage.TotalTokens = 16384
+	arkResp.ImageGenerationResponse.Usage.OutputTokensDetails.ImageTokens = 16384
+	b.Run("per image with reported tokens", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			_ = s.CalculateCost(arkResp, nil)
+		}
+	})
 	b.Run("joint size and quality", func(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
