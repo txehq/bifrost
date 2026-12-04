@@ -231,24 +231,29 @@ func (s *Store) loadPricingFromURL(ctx context.Context) (map[string]Entry, error
 // upstreamRateCorrection replaces one rate the upstream datasheet publishes and the fork has
 // evidence is wrong, or adds one rate a row the upstream datasheet publishes leaves out (TXE-10000:
 // Seedream 5.0 Pro's row has its 1.5K-or-lower price and no tier above). It applies only while the
-// row still publishes exactly the value it corrects, or still publishes no value for the rate it
-// adds, so a row upstream has since fixed, or a file:// datasheet with a rate of its own, is never
-// rewritten. TestUpstreamRateCorrectionsStillMatchUpstream fails once the upstream snapshot stops
-// matching, so the correction is removed instead of left stale.
+// row still publishes exactly the value it corrects, or, for a rate it adds, while the row is still
+// the one upstream published (upstreamRow) and still leaves that rate out. So a row upstream has
+// since fixed, or a file:// datasheet with a schedule of its own, is never rewritten.
+// TestUpstreamRateCorrectionsStillMatchUpstream fails once the upstream snapshot stops matching, so
+// the correction is removed instead of left stale.
 type upstreamRateCorrection struct {
 	row       string                 // datasheet key, "provider/model"
 	key       string                 // the cost key's JSON name, which field must return
 	field     func(*Entry) **float64 // the Entry field the key decodes into
 	upstream  *float64               // the value upstream publishes, which this replaces; nil for a rate the row leaves out, which this adds
 	corrected float64
-	evidence  string // the source and the date it was read
+	// upstreamRow, for a rate the correction adds, recognises the row upstream published by the
+	// rates it carries, read before any correction rewrites them. A row the rate is missing from
+	// that is not upstream's is left as it is.
+	upstreamRow func(Entry) bool
+	evidence    string // the source and the date it was read
 }
 
 // appliesTo reports whether the correction rewrites rate, the value the row publishes (nil when
-// it publishes none).
-func (c upstreamRateCorrection) appliesTo(rate *float64) bool {
+// it publishes none); published is the row as the datasheet carried it, before any correction.
+func (c upstreamRateCorrection) appliesTo(published Entry, rate *float64) bool {
 	if c.upstream == nil {
-		return rate == nil
+		return rate == nil && c.upstreamRow != nil && c.upstreamRow(published)
 	}
 	return rate != nil && *rate == *c.upstream
 }
@@ -272,15 +277,17 @@ var upstreamRateCorrections = []upstreamRateCorrection{
 	// 1.5K or lower, as the row's one per-image rate, and charges every input image.
 	{
 		row: "byteplus/dola-seedream-5-0-pro-260628", key: "output_cost_per_image_1K",
-		field:     func(e *Entry) **float64 { return &e.OutputCostPerImage1K },
-		corrected: 0.045,
-		evidence:  seedream50ProPricing + " $0.045 an image of 1.5K or lower.",
+		field:       func(e *Entry) **float64 { return &e.OutputCostPerImage1K },
+		corrected:   0.045,
+		upstreamRow: seedream50ProUpstreamRow,
+		evidence:    seedream50ProPricing + " $0.045 an image of 1.5K or lower.",
 	},
 	{
 		row: "byteplus/dola-seedream-5-0-pro-260628", key: "output_cost_per_image_2K",
-		field:     func(e *Entry) **float64 { return &e.OutputCostPerImage2K },
-		corrected: 0.09,
-		evidence:  seedream50ProPricing + " $0.09 an image above 1.5K.",
+		field:       func(e *Entry) **float64 { return &e.OutputCostPerImage2K },
+		corrected:   0.09,
+		upstreamRow: seedream50ProUpstreamRow,
+		evidence:    seedream50ProPricing + " $0.09 an image above 1.5K.",
 	},
 	{
 		row: "byteplus/dola-seedream-5-0-pro-260628", key: "output_cost_per_image",
@@ -290,18 +297,33 @@ var upstreamRateCorrections = []upstreamRateCorrection{
 	},
 	{
 		row: "byteplus/dola-seedream-5-0-pro-260628", key: "free_input_images",
-		field:     func(e *Entry) **float64 { return &e.FreeInputImages },
-		corrected: 1,
-		evidence:  seedream50ProPricing + " The first input image is free, $0.003 from the second.",
+		field:       func(e *Entry) **float64 { return &e.FreeInputImages },
+		corrected:   1,
+		upstreamRow: seedream50ProUpstreamRow,
+		evidence:    seedream50ProPricing + " The first input image is free, $0.003 from the second.",
 	},
 }
 
 // seedream50ProPricing is the source of Seedream 5.0 Pro's corrected rates.
 const seedream50ProPricing = "TXE-10000. ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing.md, read 2026-12-04, dola-seedream-5-0-pro-260628 single-image generation:"
 
-// applyUpstreamRateCorrections rewrites, in pricingData, each rate in upstreamRateCorrections whose
-// row still publishes the value it corrects, and returns "row key" for each one it rewrote.
+// seedream50ProUpstreamRow recognises byteplus/dola-seedream-5-0-pro-260628 as upstream publishes
+// it: $0.045 an image and $0.003 an input image, and no resolution tier.
+func seedream50ProUpstreamRow(e Entry) bool {
+	return e.OutputCostPerImage != nil && *e.OutputCostPerImage == 0.045 &&
+		e.InputCostPerImage != nil && *e.InputCostPerImage == 0.003 &&
+		e.OutputCostPerImage1K == nil && e.OutputCostPerImage2K == nil && e.OutputCostPerImage4K == nil
+}
+
+// applyUpstreamRateCorrections rewrites, in pricingData, each rate in upstreamRateCorrections that
+// applies to its row as the datasheet published it, and returns "row key" for each one it rewrote.
 func applyUpstreamRateCorrections(pricingData map[string]Entry) []string {
+	published := make(map[string]Entry, len(upstreamRateCorrections))
+	for _, c := range upstreamRateCorrections {
+		if entry, ok := pricingData[c.row]; ok {
+			published[c.row] = entry
+		}
+	}
 	var corrected []string
 	for _, c := range upstreamRateCorrections {
 		entry, ok := pricingData[c.row]
@@ -309,7 +331,7 @@ func applyUpstreamRateCorrections(pricingData map[string]Entry) []string {
 			continue
 		}
 		rate := c.field(&entry)
-		if !c.appliesTo(*rate) {
+		if !c.appliesTo(published[c.row], *rate) {
 			continue
 		}
 		value := c.corrected

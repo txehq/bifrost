@@ -452,7 +452,7 @@ var dbuUSDDisagreements = map[string]string{
 // correction's value while upstreamRateCorrections applies to it, otherwise usd.
 func correctedUSD(row, usdKey string, usd float64) float64 {
 	for _, c := range upstreamRateCorrections {
-		if c.row == row && c.key == usdKey && c.appliesTo(&usd) {
+		if c.row == row && c.key == usdKey && c.upstream != nil && *c.upstream == usd {
 			return c.corrected
 		}
 	}
@@ -557,7 +557,11 @@ func TestUpstreamRateCorrectionsStillMatchUpstream(t *testing.T) {
 		fetched[row] = snapshot.Fetched
 	}
 	_, fliq := fliqStore(t)
+	publishedEntries := map[string]Entry{}
 	for key, rawRow := range fliq.Rows {
+		var entry Entry
+		require.NoError(t, json.Unmarshal(rawRow, &entry), key)
+		publishedEntries[key] = entry
 		var fields map[string]any
 		require.NoError(t, json.Unmarshal(rawRow, &fields), key)
 		rates := map[string]*float64{}
@@ -604,6 +608,12 @@ func TestUpstreamRateCorrectionsStillMatchUpstream(t *testing.T) {
 			continue
 		}
 		got := row[c.key]
+		if (c.upstream == nil) != (c.upstreamRow != nil) {
+			t.Errorf("%s: a correction that adds a rate names the upstream row it is for (upstreamRow), and only such a correction does", id)
+		}
+		if c.upstreamRow != nil && !c.upstreamRow(publishedEntries[c.row]) {
+			t.Errorf("%s: upstream's row (snapshot fetched %s) is no longer the one upstreamRow recognises, so the rate is not added: remove the correction, and check the row against its evidence", id, fetched[c.row])
+		}
 		switch {
 		case c.upstream == nil && got != nil:
 			t.Errorf("%s: upstream now publishes %g, the rate this adds (snapshot fetched %s): remove the correction, and check %g against its evidence", id, *got, fetched[c.row], *got)
@@ -676,8 +686,8 @@ func TestUpstreamRateCorrectionsApplyOnlyToTheValueTheyCorrect(t *testing.T) {
 		require.Equal(t, 1.3e-05, output)
 	})
 
-	// TXE-10000: a correction that adds a rate fills it while the row leaves it out, and leaves a
-	// rate the row publishes as it is.
+	// TXE-10000: a correction that adds a rate fills it while the row is upstream's and leaves it
+	// out, and leaves a rate the row publishes, or a row of another origin, as it is.
 	seedream50Pro := func(fields map[string]any) map[string]any {
 		row := map[string]any{"provider": "byteplus", "mode": "image_generation", "input_cost_per_image": 0.003}
 		for key, value := range fields {
@@ -705,6 +715,13 @@ func TestUpstreamRateCorrectionsApplyOnlyToTheValueTheyCorrect(t *testing.T) {
 		require.Equal(t, 0.1, *row.OutputCostPerImage2K)
 		require.Equal(t, 2.0, *row.FreeInputImages)
 		require.Equal(t, 0.05, *row.OutputCostPerImage)
+	})
+	t.Run("a file datasheet's own flat schedule gains no tier", func(t *testing.T) {
+		row := imageRow(t, load(t, seedream50Pro(map[string]any{"output_cost_per_image": 0.06})))
+		require.Nil(t, row.OutputCostPerImage1K)
+		require.Nil(t, row.OutputCostPerImage2K)
+		require.Nil(t, row.FreeInputImages)
+		require.Equal(t, 0.06, *row.OutputCostPerImage)
 	})
 }
 
