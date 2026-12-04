@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/capsohq/bifrost/core/schemas"
 	configstoreTables "github.com/capsohq/bifrost/framework/configstore/tables"
 )
 
@@ -228,17 +229,28 @@ func (s *Store) loadPricingFromURL(ctx context.Context) (map[string]Entry, error
 }
 
 // upstreamRateCorrection replaces one rate the upstream datasheet publishes and the fork has
-// evidence is wrong. It applies only while the row still publishes exactly the value it corrects,
-// so a row upstream has since fixed, or a file:// datasheet with a rate of its own, is never
+// evidence is wrong, or adds one rate a row the upstream datasheet publishes leaves out (TXE-10000:
+// Seedream 5.0 Pro's row has its 1.5K-or-lower price and no tier above). It applies only while the
+// row still publishes exactly the value it corrects, or still publishes no value for the rate it
+// adds, so a row upstream has since fixed, or a file:// datasheet with a rate of its own, is never
 // rewritten. TestUpstreamRateCorrectionsStillMatchUpstream fails once the upstream snapshot stops
-// publishing that value, so the correction is removed instead of left stale.
+// matching, so the correction is removed instead of left stale.
 type upstreamRateCorrection struct {
 	row       string                 // datasheet key, "provider/model"
 	key       string                 // the cost key's JSON name, which field must return
 	field     func(*Entry) **float64 // the Entry field the key decodes into
-	upstream  float64                // the value upstream publishes, which this replaces
+	upstream  *float64               // the value upstream publishes, which this replaces; nil for a rate the row leaves out, which this adds
 	corrected float64
 	evidence  string // the source and the date it was read
+}
+
+// appliesTo reports whether the correction rewrites rate, the value the row publishes (nil when
+// it publishes none).
+func (c upstreamRateCorrection) appliesTo(rate *float64) bool {
+	if c.upstream == nil {
+		return rate == nil
+	}
+	return rate != nil && *rate == *c.upstream
 }
 
 // upstreamRateCorrections is every fork correction to an upstream datasheet rate.
@@ -246,16 +258,46 @@ var upstreamRateCorrections = []upstreamRateCorrection{
 	{
 		row: "databricks/databricks-gemini-3-pro", key: "input_cost_per_token",
 		field:    func(e *Entry) **float64 { return &e.InputCostPerToken },
-		upstream: 2e-06, corrected: 2.49998e-06,
+		upstream: schemas.Ptr(2e-06), corrected: 2.49998e-06,
 		evidence: "TXE-7688. The row's input_dbu_cost_per_token is 3.5714e-05, $2.49998e-06 at Databricks' $0.07 per DBU. Every other Databricks Gemini row in the datasheet bills that list rate, including databricks-gemini-3-1-pro, which has the same DBU rates and publishes 2.49998e-06. The 2e-06 here is 0.8x, the 20% promotional price the other rows do not carry. https://www.databricks.com/product/pricing/proprietary-foundation-model-serving, read 18 Nov 2026, lists Gemini 3.1 Pro at 35.714 DBU per 1M input tokens and no longer lists Gemini 3 Pro.",
 	},
 	{
 		row: "databricks/databricks-gemini-3-pro", key: "output_cost_per_token",
 		field:    func(e *Entry) **float64 { return &e.OutputCostPerToken },
-		upstream: 1.2e-05, corrected: 1.500002e-05,
+		upstream: schemas.Ptr(1.2e-05), corrected: 1.500002e-05,
 		evidence: "TXE-7688. The row's output_dbu_cost_per_token is 0.000214286, $1.500002e-05 at $0.07 per DBU, which databricks-gemini-3-1-pro publishes. The 1.2e-05 here is the same 0.8x promotional price. Same page and read date as the input rate: Gemini 3.1 Pro at 214.286 DBU per 1M output tokens.",
 	},
+	// Seedream 5.0 Pro on BytePlus (TXE-10000), which fliq's official-API fallback buys on the
+	// modelark provider (datasheetProviderNames). Upstream publishes only the price of an image of
+	// 1.5K or lower, as the row's one per-image rate, and charges every input image.
+	{
+		row: "byteplus/dola-seedream-5-0-pro-260628", key: "output_cost_per_image_1K",
+		field:     func(e *Entry) **float64 { return &e.OutputCostPerImage1K },
+		corrected: 0.045,
+		evidence:  seedream50ProPricing + " $0.045 an image of 1.5K or lower.",
+	},
+	{
+		row: "byteplus/dola-seedream-5-0-pro-260628", key: "output_cost_per_image_2K",
+		field:     func(e *Entry) **float64 { return &e.OutputCostPerImage2K },
+		corrected: 0.09,
+		evidence:  seedream50ProPricing + " $0.09 an image above 1.5K.",
+	},
+	{
+		row: "byteplus/dola-seedream-5-0-pro-260628", key: "output_cost_per_image",
+		field:    func(e *Entry) **float64 { return &e.OutputCostPerImage },
+		upstream: schemas.Ptr(0.045), corrected: 0.09,
+		evidence: seedream50ProPricing + " The row's one per-image rate, which prices an image whose size names no tier, is Seedream's default 2K size, $0.09, as the jimeng-image-5.0-pro fork row has it; upstream's $0.045 is the 1.5K-or-lower price.",
+	},
+	{
+		row: "byteplus/dola-seedream-5-0-pro-260628", key: "free_input_images",
+		field:     func(e *Entry) **float64 { return &e.FreeInputImages },
+		corrected: 1,
+		evidence:  seedream50ProPricing + " The first input image is free, $0.003 from the second.",
+	},
 }
+
+// seedream50ProPricing is the source of Seedream 5.0 Pro's corrected rates.
+const seedream50ProPricing = "TXE-10000. ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing.md, read 2026-12-04, dola-seedream-5-0-pro-260628 single-image generation:"
 
 // applyUpstreamRateCorrections rewrites, in pricingData, each rate in upstreamRateCorrections whose
 // row still publishes the value it corrects, and returns "row key" for each one it rewrote.
@@ -267,7 +309,7 @@ func applyUpstreamRateCorrections(pricingData map[string]Entry) []string {
 			continue
 		}
 		rate := c.field(&entry)
-		if *rate == nil || **rate != c.upstream {
+		if !c.appliesTo(*rate) {
 			continue
 		}
 		value := c.corrected

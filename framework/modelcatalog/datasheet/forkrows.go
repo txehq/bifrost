@@ -48,6 +48,17 @@ var forkRows = []forkRow{
 		evidence:  "TXE-9111. The Jimeng proxy serves Seedance 2.5 Flash under this name on BytePlus's video API, so a deployment configures the proxy as its byteplus provider (txe sitecatalog fliq.json upstream_model). Priced as dreamina-seedance-2-5-flash-261115: ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing.md, read 2026-11-30, $7.0 per 1M tokens.",
 	},
 	{
+		model: "dola-seedream-5-5-261028",
+		entry: Entry{BaseModel: "dola-seedream-5-5", Provider: "byteplus", Mode: "image_generation", Options: Options{
+			OutputCostPerImage:   schemas.Ptr(0.035),
+			OutputCostPerImage1K: schemas.Ptr(0.02),
+			OutputCostPerImage2K: schemas.Ptr(0.035),
+			OutputCostPerImage4K: schemas.Ptr(0.079),
+			InputCostPerImage:    schemas.Ptr(0.008),
+		}},
+		evidence: "TXE-10000. Seedream 5.5 on BytePlus, which fliq's official-API fallback buys on the modelark provider (datasheetProviderNames). ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing.md, read 2026-12-04: $0.020 an image up to 2,601,123.84 pixels, $0.035 up to 4,624,220.16, $0.079 up to 8,294,400; $0.008 an input image. Upstream files the model under volcengine only.",
+	},
+	{
 		model: "jimeng-image-5.5",
 		entry: Entry{BaseModel: "dola-seedream-5-5", Provider: "jimeng", Mode: "image_generation", Options: Options{
 			OutputCostPerImage:   schemas.Ptr(0.035),

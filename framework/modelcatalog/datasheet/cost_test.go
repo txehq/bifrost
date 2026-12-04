@@ -4928,6 +4928,38 @@ func TestCalculateCost_ImageGeneration_FreeInputImages(t *testing.T) {
 	}
 }
 
+// TestCalculateCost_ImageGeneration_PerImageRowWithReportedTokens (TXE-10000): Ark's Seedream
+// answer reports output_tokens beside the images it generated. A row priced per image prices the
+// images at the tier of their size; before, the reported tokens were priced at the row's token
+// rate, which it has none of, and the answer cost $0. A row with an image token rate still prices
+// the tokens.
+func TestCalculateCost_ImageGeneration_PerImageRowWithReportedTokens(t *testing.T) {
+	seedream := configstoreTables.TableModelPricing{
+		Model: "dola-seedream-5-5-261028", Provider: "byteplus", Mode: "image_generation",
+		OutputCostPerImage: bifrost.Ptr(0.035), OutputCostPerImage1K: bifrost.Ptr(0.02), OutputCostPerImage2K: bifrost.Ptr(0.035),
+		OutputCostPerImage4K: bifrost.Ptr(0.079), InputCostPerImage: bifrost.Ptr(0.008),
+	}
+	tokenRow := configstoreTables.TableModelPricing{
+		Model: "token-image", Provider: "byteplus", Mode: "image_generation",
+		OutputCostPerImageToken: bifrost.Ptr(1e-05), OutputCostPerImage: bifrost.Ptr(0.5),
+	}
+	s := testStoreWithPricing(map[string]configstoreTables.TableModelPricing{
+		makeKey(seedream.Model, "byteplus", "image_generation"): seedream,
+		makeKey(tokenRow.Model, "byteplus", "image_generation"): tokenRow,
+	})
+	arkAnswer := func(model, size string, images int) *schemas.BifrostResponse {
+		resp := makeImageResponse("byteplus", model, &schemas.ImageUsage{
+			OutputTokens: 16384 * images, TotalTokens: 16384 * images, OutputImages: bifrost.Ptr(images), NumInputImages: 1,
+			OutputTokensDetails: &schemas.ImageTokenDetails{NImages: images, ImageTokens: 16384 * images},
+		})
+		resp.ImageGenerationResponse.ImageGenerationResponseParameters = &schemas.ImageGenerationResponseParameters{Size: size}
+		return resp
+	}
+	assert.InDelta(t, 0.008+0.035, s.CalculateCost(arkAnswer(seedream.Model, "2048x2048", 1), nil), 1e-12, "one 2K image")
+	assert.InDelta(t, 0.008+2*0.02, s.CalculateCost(arkAnswer(seedream.Model, "1024x1024", 2), nil), 1e-12, "two 1K images")
+	assert.InDelta(t, 16384*1e-05, s.CalculateCost(arkAnswer(tokenRow.Model, "2048x2048", 1), nil), 1e-12, "a row with a token rate prices the tokens")
+}
+
 func TestCalculateCost_ImageGeneration_OutputCountFromData(t *testing.T) {
 	// Output image count derived from len(Data) via populateOutputImageCount
 	pricing := configstoreTables.TableModelPricing{
